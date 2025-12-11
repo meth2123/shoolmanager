@@ -1,64 +1,106 @@
 <?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
+
 include_once('main.php');
 include_once('../../service/db_utils.php');
+include_once('../../service/course_filters.php');
+
+
 
 // Récupération des informations de l'enseignant
 $teacher_info = db_fetch_row(
     "SELECT * FROM teachers WHERE id = ?",
     [$check],
-    'i'
+    's'
 );
+
 
 if (!$teacher_info) {
     header("Location: ../../?error=teacher_not_found");
     exit();
 }
 
-// Récupération des cours de l'enseignant créés par un admin spécifique
-$courses = db_fetch_all(
-    "SELECT c.*, cl.name as class_name, cl.created_by 
-     FROM course c
-     LEFT JOIN class cl ON c.classid = cl.id
-     WHERE c.teacherid = ? AND cl.created_by IS NOT NULL
+// Solution simplifiée : récupérer uniquement les cours où l'enseignant est assigné via student_teacher_course
+// Nous savons que c'est la source de vérité pour les assignations enseignant-cours-classe
+
+// 1. Récupérer les assignations de l'enseignant
+// Filtrer pour ne montrer que la classe CP pour le cours anglais
+$teacher_assignments = db_fetch_all(
+    "SELECT DISTINCT 
+        c.id as course_id, 
+        c.name as course_name, 
+        cl.id as class_id, 
+        cl.name as class_name,
+        stc.created_by
+     FROM student_teacher_course stc
+     JOIN course c ON stc.course_id = c.id
+     JOIN class cl ON stc.class_id = cl.id
+     WHERE stc.teacher_id = ? 
+     AND " . get_course_modify_filter_sql($check, 'class') . "
+     GROUP BY c.id, cl.id
      ORDER BY cl.name, c.name",
     [$check],
-    'i'
+    's'
 );
+
+// 2. Formater les résultats pour correspondre à la structure attendue
+$courses = [];
+$unique_classes = [];
+$unique_courses = [];
+
+if ($teacher_assignments) {
+    foreach ($teacher_assignments as $assignment) {
+        // Ajouter chaque assignation comme un cours distinct
+        $courses[] = [
+            'id' => $assignment['course_id'],
+            'name' => $assignment['course_name'],
+            'classid' => $assignment['class_id'],
+            'class_name' => $assignment['class_name'],
+            'created_by' => $assignment['created_by']
+        ];
+        
+        // Suivre les classes uniques
+        if (!in_array($assignment['class_id'], $unique_classes)) {
+            $unique_classes[] = $assignment['class_id'];
+        }
+        
+        // Suivre les cours uniques
+        if (!in_array($assignment['course_id'], $unique_courses)) {
+            $unique_courses[] = $assignment['course_id'];
+        }
+    }
+}
+
+if (!$courses) {
+    $courses = [];
+}
 
 if (!$courses) {
     $courses = [];
 }
 
 // Récupération des statistiques
-$total_students = 0;
-$total_classes = 0;
-$class_ids = [];
-$course_ids = [];
-
-// Collecter tous les IDs de cours et de classes
-foreach ($courses as $course) {
-    $course_ids[] = $course['id'];
-    if (!in_array($course['classid'], $class_ids)) {
-        $class_ids[] = $course['classid'];
-        $total_classes++;
-    }
-}
+// Utiliser les listes de classes et cours uniques que nous avons déjà préparées
+$total_classes = count($unique_classes);
+$total_courses = count($unique_courses);
 
 // Compter uniquement les élèves assignés à ce professeur via student_teacher_course
-if (!empty($course_ids)) {
-    $course_ids_str = implode(',', array_map(function($id) { return "'".addslashes($id)."'"; }, $course_ids));
-    
-    $students_count = db_fetch_row(
-        "SELECT COUNT(DISTINCT student_id) as count 
-         FROM student_teacher_course 
-         WHERE teacher_id = ? 
-         AND course_id IN ($course_ids_str)",
-        [$check],
-        'i'
-    );
-    
-    $total_students = $students_count['count'] ?? 0;
-}
+// Utiliser directement la requête sans dépendre des course_ids collectés précédemment
+$students_count = db_fetch_row(
+    "SELECT COUNT(DISTINCT student_id) as count 
+     FROM student_teacher_course 
+     WHERE teacher_id = ?",
+    [$check],
+    's'
+);
+
+$total_students = $students_count['count'] ?? 0;
 
 // Récupération des notifications récentes
 $notifications = db_fetch_all(
@@ -85,7 +127,7 @@ ob_start();
                     </div>
                     <div class="ms-3">
                         <h5 class="card-title">Mes cours</h5>
-                        <h2 class="mb-0"><?php echo count($courses); ?></h2>
+                        <h2 class="mb-0"><?php echo $total_courses; ?></h2>
                     </div>
                 </div>
             </div>

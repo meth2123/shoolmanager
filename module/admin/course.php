@@ -10,12 +10,21 @@ $success_message = isset($_GET['success']) ? '<div class="alert alert-success mb
 $error_message = isset($_GET['error']) ? '<div class="alert alert-danger mb-4">' . htmlspecialchars($_GET['error']) . '</div>' : '';
 
 // Récupération des cours créés par cet admin
-$sql = "SELECT c.*, t.name as teacher_name, cl.name as class_name 
-        FROM course c 
-        LEFT JOIN teachers t ON c.teacherid = t.id 
-        LEFT JOIN class cl ON c.classid = cl.id 
-        WHERE c.created_by = ?
-        ORDER BY c.name";
+// Récupérer simplement tous les cours créés par cet admin
+// Sans utiliser UNION qui peut causer des problèmes d'affichage
+$sql = "SELECT 
+    c.id,
+    c.name,
+    c.teacherid,
+    c.classid,
+    c.created_by,
+    t.name as teacher_name,
+    cl.name as class_name
+FROM course c 
+LEFT JOIN teachers t ON c.teacherid = t.id 
+LEFT JOIN class cl ON c.classid = cl.id 
+WHERE c.created_by = ?
+ORDER BY c.name";
 
 $stmt = $link->prepare($sql);
 $stmt->bind_param("s", $admin_id);
@@ -23,7 +32,8 @@ $stmt->execute();
 $result = $stmt->get_result();
 
 $content = '
-<div class="container py-4">
+<div class="container mt-4">
+    <h1>Gestion des Cours</h1>
     ' . $success_message . $error_message . '
     
     <div class="row mb-4">
@@ -31,9 +41,11 @@ $content = '
             <div class="card shadow-sm">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center">
                     <h4 class="card-title mb-0">Gestion des Cours</h4>
-                    <a href="addCourse.php" class="btn btn-primary">
-                        <i class="fas fa-plus-circle me-2"></i>Ajouter un Cours
-                    </a>
+                    <div>
+                        <a href="addCourse.php" class="btn btn-primary">
+                            <i class="fas fa-plus-circle me-2"></i>Ajouter un Cours
+                        </a>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">

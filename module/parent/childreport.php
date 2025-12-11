@@ -31,23 +31,61 @@ function convertGradeToNumeric($grade) {
 
 // Fonction pour obtenir la moyenne d'un élève
 function getStudentAverage($studentId) {
-    // Requête pour obtenir toutes les notes de l'élève
-    $grades = db_fetch_all(
-        "SELECT stc.*, c.name as course_name, t.name as teacher_name,
-                CASE 
-                    WHEN stc.grade_type = 'examen' THEN 'Examen'
-                    WHEN stc.grade_type = 'devoir' THEN 'Devoir ' || stc.grade_number
-                    ELSE 'Autre'
-                END as grade_type_display
-         FROM student_teacher_course stc
-         INNER JOIN course c ON stc.course_id = c.id 
-         INNER JOIN teachers t ON stc.teacher_id = t.id 
-         WHERE stc.student_id = ? 
-         AND stc.grade IS NOT NULL
-         ORDER BY stc.semester, stc.course_id, stc.grade_type, stc.grade_number",
+    // Vérifier si la table des coefficients spécifiques aux classes existe
+    $check_table = db_fetch_row(
+        "SHOW TABLES LIKE 'class_course_coefficients'"
+    );
+    
+    // Récupérer la classe de l'étudiant
+    $student_class = db_fetch_row(
+        "SELECT classid FROM students WHERE id = ?",
         [$studentId],
         's'
-    ) ?: [];
+    );
+    
+    $class_id = $student_class ? $student_class['classid'] : null;
+    
+    // Requête pour obtenir toutes les notes de l'élève
+    if ($check_table && $class_id) {
+        // Utiliser la table des coefficients spécifiques aux classes
+        $grades = db_fetch_all(
+            "SELECT stc.*, c.name as course_name, t.name as teacher_name,
+                    COALESCE(ccc.coefficient, c.coefficient, 1) as coefficient_value,
+                    CASE 
+                        WHEN stc.grade_type = 'examen' THEN 'Examen'
+                        WHEN stc.grade_type = 'devoir' THEN 'Devoir ' || stc.grade_number
+                        ELSE 'Autre'
+                    END as grade_type_display
+             FROM student_teacher_course stc
+             INNER JOIN course c ON stc.course_id = c.id 
+             INNER JOIN teachers t ON stc.teacher_id = t.id 
+             LEFT JOIN class_course_coefficients ccc ON c.id = ccc.course_id AND ccc.class_id = ?
+             WHERE stc.student_id = ? 
+             AND stc.grade IS NOT NULL
+             ORDER BY stc.semester, stc.course_id, stc.grade_type, stc.grade_number",
+            [$class_id, $studentId],
+            'ss'
+        ) ?: [];
+    } else {
+        // Fallback sur l'ancienne méthode
+        $grades = db_fetch_all(
+            "SELECT stc.*, c.name as course_name, t.name as teacher_name,
+                    COALESCE(c.coefficient, 1) as coefficient_value,
+                    CASE 
+                        WHEN stc.grade_type = 'examen' THEN 'Examen'
+                        WHEN stc.grade_type = 'devoir' THEN 'Devoir ' || stc.grade_number
+                        ELSE 'Autre'
+                    END as grade_type_display
+             FROM student_teacher_course stc
+             INNER JOIN course c ON stc.course_id = c.id 
+             INNER JOIN teachers t ON stc.teacher_id = t.id 
+             WHERE stc.student_id = ? 
+             AND stc.grade IS NOT NULL
+             ORDER BY stc.semester, stc.course_id, stc.grade_type, stc.grade_number",
+            [$studentId],
+            's'
+        ) ?: [];
+    }
 
     if (empty($grades)) {
         return ['average' => 0, 'grades' => []];
@@ -63,13 +101,14 @@ function getStudentAverage($studentId) {
         $courseId = $grade['course_id'];
         $semester = $grade['semester'];
         $gradeValue = floatval($grade['grade']);
-        $coefficient = floatval($grade['coefficient']);
+        $coefficient = floatval($grade['coefficient_value']);
 
         // Initialisation des tableaux si nécessaire
         if (!isset($courseAverages[$courseId])) {
             $courseAverages[$courseId] = [
                 'name' => $grade['course_name'],
                 'teacher' => $grade['teacher_name'],
+                'coefficient' => $coefficient,
                 'semesters' => [],
                 'total_weighted_sum' => 0,
                 'total_weight' => 0
@@ -273,9 +312,14 @@ $gradeColors = [
                             <div class="flex justify-between items-center">
                                 <div>
                                     <h2 class="text-2xl font-bold"><?php echo htmlspecialchars($child['name']); ?></h2>
-                                    <p class="text-blue-100 mt-1">
-                                        <?php echo htmlspecialchars($child['class_name'] . ' ' . $child['section']); ?>
-                                    </p>
+                                    <div class="flex items-center mt-1">
+                                        <p class="text-blue-100">
+                                            <?php echo htmlspecialchars($child['class_name'] . ' ' . $child['section']); ?>
+                                        </p>
+                                        <span class="ml-3 px-3 py-1 text-sm font-medium rounded-full <?php echo (strtoupper($child['sex']) === 'M' || strtoupper($child['sex']) === 'MALE' || strtoupper($child['sex']) === 'MASCULIN' || strtoupper($child['sex']) === 'H' || strtoupper($child['sex']) === 'HOMME' || $child['sex'] === '1') ? 'bg-blue-700 text-white' : 'bg-pink-400 text-white'; ?>">
+                                            <?php echo (strtoupper($child['sex']) === 'M' || strtoupper($child['sex']) === 'MALE' || strtoupper($child['sex']) === 'MASCULIN' || strtoupper($child['sex']) === 'H' || strtoupper($child['sex']) === 'HOMME' || $child['sex'] === '1') ? 'Garçon' : 'Fille'; ?>
+                                        </span>
+                                    </div>
                                 </div>
                                 <div class="text-right">
                                     <div class="text-3xl font-bold">

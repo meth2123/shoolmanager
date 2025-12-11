@@ -1,16 +1,13 @@
 <?php
 require_once __DIR__ . '/paydunya_service.php';
-require_once __DIR__ . '/NotificationService.php';
 
 class SubscriptionService {
     private $db;
     private $paydunya;
-    private $notification;
 
     public function __construct($db) {
         $this->db = $db;
         $this->paydunya = new PayDunyaService($db);
-        $this->notification = new NotificationService($db);
     }
 
     /**
@@ -212,9 +209,8 @@ class SubscriptionService {
 
             // Récupérer les informations de l'abonnement
             $stmt = $this->db->prepare("
-                SELECT s.*, u.id as user_id, u.email, u.username
+                SELECT s.*
                 FROM subscriptions s
-                JOIN users u ON u.school_id = s.id
                 WHERE s.id = ?
             ");
             
@@ -230,7 +226,7 @@ class SubscriptionService {
             $payment = $this->paydunya->createPayment([
                 'id' => $subscription_id,
                 'school_name' => $subscription['school_name'],
-                'admin_email' => $subscription['email']
+                'admin_email' => $subscription['admin_email']
             ]);
 
             if (!$payment['success']) {

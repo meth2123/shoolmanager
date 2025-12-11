@@ -231,6 +231,14 @@ $content = <<<HTML
                 </div>
             </a>
         </div>
+        <div class="col-6 col-md-3">
+            <a href="./create_director_form.php" class="card h-100 border-0 shadow-sm text-decoration-none text-dark">
+                <div class="card-body">
+                    <h5 class="card-title">Nouveau directeur</h5>
+                    <p class="card-text text-muted small">Créer un compte directeur</p>
+                </div>
+            </a>
+        </div>
     </div>
     
     <div class="row g-3 mb-3">
@@ -250,14 +258,7 @@ $content = <<<HTML
                 </div>
             </a>
         </div>
-        <div class="col-6 col-md-3">
-            <a href="./addCourse.php" class="card h-100 border-0 shadow-sm text-decoration-none text-dark">
-                <div class="card-body">
-                    <h5 class="card-title">Nouvelle matière</h5>
-                    <p class="card-text text-muted small">Ajouter une matière</p>
-                </div>
-            </a>
-        </div>
+
         <div class="col-6 col-md-3">
             <a href="manage_notifications.php?action=new" class="card h-100 border-0 shadow-sm text-decoration-none text-dark">
                 <div class="card-body">
@@ -269,7 +270,7 @@ $content = <<<HTML
     </div>
     
     <!-- Gestion des notes et bulletins -->
-    <div class="row g-3">
+    <div class="row g-3 mb-3">
         <div class="col-6 col-md-3">
             <a href="./assignStudents.php" class="card h-100 border-0 shadow-sm text-decoration-none text-dark border-start border-5 border-primary">
                 <div class="card-body">
@@ -278,14 +279,7 @@ $content = <<<HTML
                 </div>
             </a>
         </div>
-        <div class="col-6 col-md-3">
-            <a href="./assignClassTeacher.php" class="card h-100 border-0 shadow-sm text-decoration-none text-dark border-start border-5 border-info">
-                <div class="card-body">
-                    <h5 class="card-title">Assigner une classe</h5>
-                    <p class="card-text text-muted small">Assigner une classe à un prof</p>
-                </div>
-            </a>
-        </div>
+        
         <div class="col-6 col-md-3">
             <a href="./manageGrades.php" class="card h-100 border-0 shadow-sm text-decoration-none text-dark border-start border-5 border-success">
                 <div class="card-body">
@@ -299,6 +293,34 @@ $content = <<<HTML
                 <div class="card-body">
                     <h5 class="card-title">Bulletins</h5>
                     <p class="card-text text-muted small">Télécharger les bulletins</p>
+                </div>
+            </a>
+        </div>
+    </div>
+    
+    <!-- Gestion des présences -->
+    <div class="row g-3">
+        <div class="col-6 col-md-3">
+            <a href="./attendance.php" class="card h-100 border-0 shadow-sm text-decoration-none text-dark border-start border-5 border-danger">
+                <div class="card-body">
+                    <h5 class="card-title">historiques des presence</h5>
+                    <p class="card-text text-muted small">Gérer l'historiques des presence</p>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-3">
+            <a href="./attendTeacher.php" class="card h-100 border-0 shadow-sm text-decoration-none text-dark border-start border-5 border-success">
+                <div class="card-body">
+                    <h5 class="card-title">Présence profs</h5>
+                    <p class="card-text text-muted small">Gérer présences enseignants</p>
+                </div>
+            </a>
+        </div>
+        <div class="col-6 col-md-3">
+            <a href="./attendStaff.php" class="card h-100 border-0 shadow-sm text-decoration-none text-dark border-start border-5 border-secondary">
+                <div class="card-body">
+                    <h5 class="card-title">Présence personnel</h5>
+                    <p class="card-text text-muted small">Gérer présences personnel</p>
                 </div>
             </a>
         </div>
@@ -418,7 +440,7 @@ $content = <<<HTML
     <h4 class="fw-bold mb-4">Rapports et Outils</h4>
     <div class="row g-4">
         <!-- Rapports de performance -->
-        <div class="col-12 col-md-6 col-lg-4">
+        <div class="col-12 col-md-6 col-lg-3">
             <a href="./report.php" class="card border-0 shadow-sm text-decoration-none text-dark h-100">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
@@ -435,7 +457,7 @@ $content = <<<HTML
         </div>
 
         <!-- Gestion des bulletins -->
-        <div class="col-12 col-md-6 col-lg-4">
+        <div class="col-12 col-md-6 col-lg-3">
             <a href="./manageBulletins.php" class="card border-0 shadow-sm text-decoration-none text-dark h-100">
                 <div class="card-body">
                     <div class="d-flex align-items-center">
@@ -451,8 +473,25 @@ $content = <<<HTML
             </a>
         </div>
 
+        <!-- Gestion des coefficients -->
+        <div class="col-12 col-md-6 col-lg-3">
+            <a href="./manageCoefficients.php" class="card border-0 shadow-sm text-decoration-none text-dark h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-balance-scale fs-1 text-success"></i>
+                        </div>
+                        <div class="ms-3">
+                            <h5 class="card-title">Coefficients</h5>
+                            <p class="card-text text-muted small">Gérer les coefficients des notes</p>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
         <!-- Gestion des notifications -->
-        <div class="col-12 col-md-6 col-lg-4">
+        <div class="col-12 col-md-6 col-lg-3">
             <a href="./manage_notifications.php" class="card border-0 shadow-sm text-decoration-none text-dark h-100">
                 <div class="card-body">
                     <div class="d-flex align-items-center">

@@ -22,6 +22,7 @@ $admin_info = $admin_result->fetch_assoc();
 // Filtres pour les rapports
 $grade_filter = isset($_GET['grade_filter']) ? intval($_GET['grade_filter']) : 12;
 $class_filter = isset($_GET['class_filter']) && $_GET['class_filter'] !== '' ? $_GET['class_filter'] : null;
+$semester_filter = isset($_GET['semester_filter']) ? $_GET['semester_filter'] : '1';
 
 // Récupérer les classes disponibles pour le filtre
 $classes = db_fetch_all(
@@ -44,6 +45,9 @@ if ($class_filter !== null) {
     $chart_data_sql .= " AND CAST(stc.class_id AS CHAR) = ?";
 }
 
+// Ajouter le filtre de semestre
+$chart_data_sql .= " AND stc.semester = ?";
+
 $chart_data_sql .= " GROUP BY c.id ORDER BY avg_grade ASC";
 
 // Préparer les paramètres pour la requête du graphique
@@ -54,6 +58,10 @@ if ($class_filter !== null) {
     $chart_params[] = $class_filter;
     $chart_types .= 's';
 }
+
+// Ajouter le paramètre pour le semestre
+$chart_params[] = $semester_filter;
+$chart_types .= 's';
 
 // Exécuter la requête pour le graphique
 $chart_stmt = $link->prepare($chart_data_sql);
@@ -114,13 +122,16 @@ WHERE t.created_by = ?";
 
 // Ajouter le filtre de note si nécessaire (seulement si inférieur à 20)
 if ($grade_filter < 20) {
-    $sql .= " AND (stc.grade <= ? OR stc.grade IS NULL)";
+    $sql .= " AND stc.grade IS NOT NULL AND stc.grade <= ?";
 }
 
 // Ajouter le filtre de classe si spécifié
 if ($class_filter !== null) {
     $sql .= " AND CAST(stc.class_id AS CHAR) = ?";
 }
+
+// Ajouter le filtre de semestre
+$sql .= " AND stc.semester = ?";
 
 $sql .= " GROUP BY c.id, t.id, cl.id ORDER BY no_of_std DESC, avg_grade ASC";
 
@@ -137,6 +148,10 @@ if ($class_filter !== null) {
     $params[] = $class_filter;
     $types .= 's';
 }
+
+// Ajouter le paramètre pour le semestre
+$params[] = $semester_filter;
+$types .= 's';
 
 // Exécuter la requête
 $stmt = $link->prepare($sql);
@@ -180,18 +195,18 @@ if ($class_filter !== null) {
     $students_sql = "SELECT 
         s.id, 
         s.name, 
-        AVG(stc.grade) as avg_grade,
+        AVG(CASE WHEN stc.grade IS NOT NULL THEN stc.grade ELSE NULL END) as avg_grade,
         COUNT(DISTINCT stc.course_id) as courses_count,
-        COUNT(CASE WHEN stc.grade < ? THEN 1 ELSE NULL END) as low_grades_count
+        COUNT(CASE WHEN stc.grade IS NOT NULL AND stc.grade < ? THEN 1 ELSE NULL END) as low_grades_count
     FROM students s
     JOIN student_teacher_course stc ON CAST(s.id AS CHAR) = CAST(stc.student_id AS CHAR)
-    WHERE s.classid = ? AND s.created_by = ?
+    WHERE CAST(stc.class_id AS CHAR) = ? AND stc.semester = ?
     GROUP BY s.id
     HAVING low_grades_count > 0
     ORDER BY avg_grade ASC";
     
     $students_stmt = $link->prepare($students_sql);
-    $students_stmt->bind_param("iss", $grade_filter, $class_filter, $admin_id);
+    $students_stmt->bind_param('iss', $grade_filter, $class_filter, $semester_filter);
     $students_stmt->execute();
     $students_result = $students_stmt->get_result();
     $class_students = $students_result->fetch_all(MYSQLI_ASSOC);
@@ -265,14 +280,14 @@ if ($class_filter !== null) {
             </div>
             <div class="card-body">
                 <form method="GET" class="row g-3">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label for="grade_filter" class="form-label">Note minimale</label>
                         <div class="input-group">
                             <input type="number" class="form-control" id="grade_filter" name="grade_filter" min="0" max="20" step="1" value="<?php echo $grade_filter; ?>">
                             <span class="input-group-text">/20</span>
                         </div>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label for="class_filter" class="form-label">Classe</label>
                         <select class="form-select" id="class_filter" name="class_filter">
                             <option value="">Toutes les classes</option>
@@ -281,6 +296,14 @@ if ($class_filter !== null) {
                                     <?php echo htmlspecialchars($class['name']); ?>
                                 </option>
                             <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="semester_filter" class="form-label">Semestre</label>
+                        <select class="form-select" id="semester_filter" name="semester_filter">
+                            <option value="1" <?php echo $semester_filter === '1' ? 'selected' : ''; ?>>Semestre 1</option>
+                            <option value="2" <?php echo $semester_filter === '2' ? 'selected' : ''; ?>>Semestre 2</option>
+                            <option value="3" <?php echo $semester_filter === '3' ? 'selected' : ''; ?>>Semestre 3</option>
                         </select>
                     </div>
                     <div class="col-12">

@@ -6,7 +6,7 @@ include_once('../../service/db_utils.php');
 ob_start();
 
 // Récupérer l'ID de l'étudiant connecté
-$student_id = $_SESSION['login_id'];
+$student_id = $_SESSION['student_id'];
 
 // Récupérer la classe de l'étudiant
 $student_class = db_fetch_row(
@@ -19,12 +19,17 @@ if (!$student_class) {
     die("Erreur: Impossible de récupérer la classe de l'étudiant.");
 }
 
+// Vérifier si la table des coefficients spécifiques aux classes existe
+$check_table = db_fetch_row(
+    "SHOW TABLES LIKE 'class_course_coefficients'"
+);
+
 // Récupérer les cours de l'étudiant avec leurs examens et devoirs
 $courses = db_fetch_all(
     "SELECT DISTINCT 
         c.id as course_id,
         c.name as course_name,
-        c.coefficient as course_coefficient,
+        COALESCE(ccc.coefficient, c.coefficient, 1) as course_coefficient,
         e.id as exam_id,
         e.examdate,
         e.time,
@@ -42,15 +47,16 @@ $courses = db_fetch_all(
     FROM course c
     LEFT JOIN examschedule e ON c.id = e.courseid
     LEFT JOIN users u ON e.created_by = u.userid
-    WHERE c.classid = ?
+    LEFT JOIN class_course_coefficients ccc ON c.id = ccc.course_id AND ccc.class_id = ?
+    WHERE (c.classid = ? OR e.classid = ?)
     AND c.id IN (
         SELECT course_id 
         FROM student_teacher_course 
         WHERE student_id = ?
     )
     ORDER BY e.examdate ASC, e.time ASC",
-    [$student_class['classid'], $student_id],
-    'ss'
+    [$student_class['classid'], $student_class['classid'], $student_class['classid'], $student_id],
+    'ssss'
 );
 
 // Organiser les examens et devoirs par cours

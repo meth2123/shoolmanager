@@ -1,4 +1,8 @@
 <?php
+session_start();
+require_once __DIR__ . '/service/mysqlcon.php';
+require_once __DIR__ . '/components/SmartSubscriptionButton.php';
+
 $login_code = isset($_REQUEST['login']) ? $_REQUEST['login'] : '1';
 $reset_success = isset($_REQUEST['reset']) ? $_REQUEST['reset'] : '';
 $reset_error = isset($_REQUEST['error']) ? $_REQUEST['error'] : '';
@@ -10,6 +14,9 @@ if($login_code=="false"){
     $login_message = "Veuillez vous connecter";
     $login_type = "info";
 }
+
+// Initialiser le bouton intelligent d'abonnement
+$smartButton = new SmartSubscriptionButton($link);
 
 if(isset($_GET['error'])) {
     $error = $_GET['error'];

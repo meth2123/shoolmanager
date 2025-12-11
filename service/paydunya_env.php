@@ -6,9 +6,9 @@
 // Récupération des variables d'environnement si définies sur Render.com
 $base_url = getenv('APP_URL') ?: 'https://schoolmanager.sn';
 $master_key = getenv('PAYDUNYA_MASTER_KEY') ?: 'J8Bk1t8t-AWZp-kVD1-WbjB-CndDy4hrVS7J';
-$public_key = getenv('PAYDUNYA_PUBLIC_KEY') ?: 'live_public_sSLcfppVXgj8EPvJejPaJQ3p577';
-$private_key = getenv('PAYDUNYA_PRIVATE_KEY') ?: 'live_private_c79m7kcs9viYYMKyDXTHPwLfjk0';
-$token = getenv('PAYDUNYA_TOKEN') ?: 'DIjlzayBLdsFdtqYXZ2v';
+$public_key = getenv('PAYDUNYA_PUBLIC_KEY') ?: 'test_public_9zzBrzEfagNrSYsVi3I3nreNKXV';
+$private_key = getenv('PAYDUNYA_PRIVATE_KEY') ?: 'test_private_0WuP5er1GGbqeJggPclXAyWcKad';
+$token = getenv('PAYDUNYA_TOKEN') ?: 'IeXty0flMeb4AfmTtkR7';
 
 // Définir les URLs de callback
 $callback_url = $base_url . '/module/subscription/callback.php';
@@ -21,7 +21,7 @@ return [
         'name' => 'SchoolManager',
         'tagline' => 'Système de Gestion Scolaire',
         'postal_address' => 'Dakar, Sénégal',
-        'phone_number' => '+221 77 123 45 67',
+        'phone_number' => '+221 77 807 25 70',
         'website_url' => $base_url,
         'logo_url' => $base_url . '/source/logo.jpg',
         'callback_url' => $callback_url,

@@ -1,23 +1,38 @@
 <?php 
 include_once('main.php');
 include_once('../../service/db_utils.php');
+include_once('../../service/course_filters.php');
 
 // Vérification de la session
-if (!isset($_SESSION['login_id'])) {
+if (!isset($_SESSION['teacher_id'])) {
     header("Location: ../../index.php");
     exit();
 }
 
 // Définir la variable check pour le template layout.php
-$check = $_SESSION['login_id'];
+$check = $_SESSION['teacher_id'];
 $teacher_id = $check;
 
 // Récupérer les classes du professeur
-$classes_query = "SELECT DISTINCT cl.id, cl.name 
-                 FROM class cl 
-                 JOIN course c ON cl.id = c.classid 
-                 WHERE c.teacherid = ?";
-$classes = db_fetch_all($classes_query, [$teacher_id], 's');
+// Utiliser la même approche que dans les autres pages pour filtrer les classes
+$classes = db_fetch_all(
+    "SELECT DISTINCT c.* 
+     FROM class c 
+     WHERE c.id IN (
+         -- Classes assignées via la table course
+         SELECT co.classid FROM course co WHERE co.teacherid = ?
+         UNION
+         -- Classes assignées via la table student_teacher_course
+         SELECT stc.class_id FROM student_teacher_course stc 
+         JOIN course co ON stc.course_id = co.id
+         JOIN class cl ON stc.class_id = cl.id
+         WHERE stc.teacher_id = ? 
+         AND " . get_course_modify_filter_sql($teacher_id, 'class') . "
+     )
+     ORDER BY c.name",
+    [$teacher_id, $teacher_id],
+    'ss'
+);
 
 // Récupérer les paramètres de filtrage
 $selected_class = $_GET['class_id'] ?? '';
@@ -46,7 +61,10 @@ $assignments_query = "SELECT DISTINCT
 FROM course c
 JOIN examschedule e ON c.id = e.courseid
 JOIN class cl ON c.classid = cl.id
-WHERE c.teacherid = ? AND e.created_by = ?";
+WHERE c.teacherid = ? AND e.created_by = ?
+-- Utiliser la version simplifiée du filtre pour éviter les erreurs de référence
+AND " . get_course_modify_filter_sql($teacher_id, 'simple') . "
+";
 
 // Requête pour les examens (créés par l'admin)
 $exams_query = "SELECT DISTINCT 
@@ -71,7 +89,10 @@ FROM course c
 JOIN examschedule e ON c.id = e.courseid
 JOIN class cl ON c.classid = cl.id
 WHERE c.teacherid = ? 
-AND e.created_by IN ('admin', 'ad-123-1')";
+AND e.created_by IN ('admin', 'ad-123-1')
+-- Utiliser la version simplifiée du filtre pour éviter les erreurs de référence
+AND " . get_course_modify_filter_sql($teacher_id, 'simple') . "
+";
 
 // Exécuter les requêtes
 $assignments = db_fetch_all($assignments_query, [$teacher_id, $teacher_id], 'ss');
@@ -97,11 +118,74 @@ foreach ($exams as $exam) {
 // Récupérer les cours de la classe sélectionnée
 $courses = [];
 if ($selected_class) {
-    $courses = db_fetch_all(
-        "SELECT id, name FROM course WHERE classid = ? AND teacherid = ?",
-        [$selected_class, $teacher_id],
-        'ss'
+    // Débug - Afficher l'ID de classe sélectionnée
+    error_log("Classe sélectionnée: $selected_class");
+    
+    // Récupérer tous les enseignants assignés à cette classe
+    $teachers_for_class = db_fetch_all(
+        "SELECT DISTINCT teacherid FROM course WHERE classid = ?",
+        [$selected_class],
+        's'
     );
+    
+    $teacher_ids = [];
+    if ($teachers_for_class) {
+        foreach ($teachers_for_class as $t) {
+            $teacher_ids[] = $t['teacherid'];
+        }
+    }
+    
+    // Vérifier si l'enseignant connecté est assigné à cette classe
+    $is_teacher_assigned = in_array($teacher_id, $teacher_ids);
+    
+    // Si l'enseignant connecté est assigné à cette classe, montrer ses cours
+    // Sinon, montrer les cours de tous les enseignants de cette classe
+    if ($is_teacher_assigned) {
+        // Récupérer les cours directement assignés à l'enseignant connecté
+        $courses_from_direct = db_fetch_all(
+            "SELECT id, name FROM course 
+             WHERE classid = ? AND teacherid = ?",
+            [$selected_class, $teacher_id],
+            'ss'
+        );
+    } else {
+        // Récupérer tous les cours pour cette classe
+        $courses_from_direct = db_fetch_all(
+            "SELECT DISTINCT id, name FROM course 
+             WHERE classid = ?",
+            [$selected_class],
+            's'
+        );
+    }
+    
+    // Récupérer les cours assignés via student_teacher_course
+    $courses_from_stc = db_fetch_all(
+        "SELECT DISTINCT c.id, c.name 
+         FROM course c
+         JOIN student_teacher_course stc ON c.id = stc.course_id
+         WHERE stc.class_id = ? AND stc.teacher_id = ?
+         AND (c.name != 'anglais' OR (c.name = 'anglais' AND ? = 'cp'))",
+        [$selected_class, $teacher_id, $selected_class == 'CLS-CP-A-208' ? 'cp' : ''],
+        'sss'
+    );
+    
+    // Fusionner les résultats en évitant les doublons
+    $course_ids = [];
+    if ($courses_from_direct) {
+        foreach ($courses_from_direct as $course) {
+            $courses[] = $course;
+            $course_ids[] = $course['id'];
+        }
+    }
+    
+    if ($courses_from_stc) {
+        foreach ($courses_from_stc as $course) {
+            if (!in_array($course['id'], $course_ids)) {
+                $courses[] = $course;
+                $course_ids[] = $course['id'];
+            }
+        }
+    }
 }
 
 // Traitement du formulaire d'ajout de devoir
@@ -218,7 +302,16 @@ if ($selected_class) {
         's'
     );
     
+    // Débug - Afficher les informations de la classe
+    error_log("Détails de la classe sélectionnée: " . print_r($class_info, true));
+    
     if ($class_info) {
+        // Afficher l'ID et le nom de la classe pour le débogage
+        $content .= '<div class="alert alert-info mb-3">
+            <strong>Débogage:</strong> ID de classe: ' . htmlspecialchars($selected_class) . ', 
+            Nom de classe dans la base: ' . htmlspecialchars($class_info['name']) . '
+        </div>';
+        
         $content .= '<div class="d-flex justify-content-between align-items-center mb-4">
             <h2 class="h4 mb-0">Classe: <span class="text-primary">' . htmlspecialchars($class_info['name']) . '</span></h2>
             <a href="exam.php" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Toutes les classes</a>

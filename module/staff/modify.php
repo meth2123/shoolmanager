@@ -68,7 +68,7 @@ if (!$stinfo) {
                         <div class="space-y-4">
                             <div class="bg-gray-50 p-4 rounded-lg">
                                 <label class="block text-sm font-medium text-gray-700">ID Personnel</label>
-                                <p class="mt-1 font-medium"><?php echo htmlspecialchars($stinfo['id']); ?></p>
+                                <p class="mt-1 font-medium"><?php echo htmlspecialchars($_SESSION['staff_id']); ?></p>
                             </div>
                             <div class="bg-gray-50 p-4 rounded-lg">
                                 <label class="block text-sm font-medium text-gray-700">Nom</label>

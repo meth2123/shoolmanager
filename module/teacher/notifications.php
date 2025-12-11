@@ -6,13 +6,13 @@ require_once __DIR__ . '/../../service/mysqlcon.php';
 
 // Vérifier si l'utilisateur est connecté et est un enseignant
 $authService = new AuthService($db);
-if (!isset($_SESSION['login_id']) || $_SESSION['user_type'] !== 'teacher') {
+if (!isset($_SESSION['teacher_id']) || $_SESSION['user_type'] !== 'teacher') {
     header('Location: /gestion/login.php');
     exit;
 }
 
 // Récupérer l'ID de l'enseignant
-$check = $_SESSION['login_id'];
+$check = $_SESSION['teacher_id'];
 
 // Forcer le type à teacher
 $user_type = 'teacher';

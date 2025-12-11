@@ -38,6 +38,7 @@ $stmt->execute();
 $result = $stmt->get_result();
 $row = $result->fetch_assoc();
 $login_session = $row['name'] ?? 'Administrateur';
+$check = true;
 
 // Vérifier si l'utilisateur a cliqué sur le bouton de déconnexion
 if (isset($_GET['logout'])) {

@@ -1,26 +1,37 @@
 <?php
 include_once('main.php');
 include_once('../../service/db_utils.php');
+include_once('../../service/course_filters.php');
 
 // Vérification de la session (utilise la même méthode que main.php)
-if (!isset($_SESSION['login_id'])) {
+if (!isset($_SESSION['teacher_id'])) {
     header("Location: ../../index.php");
     exit();
 }
 
 // Définir la variable check pour le template layout.php
-$check = $_SESSION['login_id'];
+$check = $_SESSION['teacher_id'];
 $teacher_id = $check;
 
 // Récupérer les classes assignées à ce professeur
+// Filtrer pour ne montrer que les classes qui sont réellement assignées à l'enseignant
 $classes = db_fetch_all(
     "SELECT DISTINCT c.* 
      FROM class c 
-     JOIN course co ON c.id = co.classid 
-     WHERE co.teacherid = ?
+     WHERE c.id IN (
+         -- Classes assignées via la table course
+         SELECT co.classid FROM course co WHERE co.teacherid = ?
+         UNION
+         -- Classes assignées via la table student_teacher_course
+         SELECT stc.class_id FROM student_teacher_course stc 
+         JOIN course co ON stc.course_id = co.id
+         JOIN class cl ON stc.class_id = cl.id
+         WHERE stc.teacher_id = ? 
+         AND (co.name != 'anglais' OR (co.name = 'anglais' AND cl.name = 'cp'))
+     )
      ORDER BY c.name",
-    [$teacher_id],
-    's'
+    [$teacher_id, $teacher_id],
+    'ss'
 );
 
 // Récupérer les cours si une classe est sélectionnée
@@ -28,26 +39,31 @@ $selected_class = $_GET['class_id'] ?? '';
 $courses = [];
 
 if ($selected_class) {
+    // Nouvelle requête qui prend en compte les cours assignés via student_teacher_course
+    // même si leur classid est différent
     $courses = db_fetch_all(
         "SELECT DISTINCT c.*, 
                 (SELECT COUNT(DISTINCT stc.student_id) FROM student_teacher_course stc WHERE stc.course_id = c.id) as student_count,
-                (SELECT COUNT(DISTINCT stc.student_id) FROM student_teacher_course stc WHERE stc.course_id = c.id AND stc.grade IS NOT NULL) as graded_count
+                (SELECT COUNT(DISTINCT stc.student_id) FROM student_teacher_course stc WHERE stc.course_id = c.id AND stc.grade IS NOT NULL) as graded_count,
+                (SELECT stc3.class_id FROM student_teacher_course stc3 WHERE stc3.course_id = c.id AND stc3.teacher_id = ? AND stc3.class_id = ? LIMIT 1) as assigned_class_id
          FROM course c 
-         LEFT JOIN student_teacher_course stc ON c.id = stc.course_id
-         WHERE c.classid = ? 
-         AND (
-             c.teacherid = ? 
-             OR EXISTS (
-                 SELECT 1 FROM student_teacher_course stc2 
-                 WHERE stc2.course_id = c.id 
-                 AND stc2.teacher_id = ?
-                 AND stc2.class_id = ?
-             )
+         WHERE c.id IN (
+             -- Cours directement assignés à l'enseignant dans la classe sélectionnée
+             SELECT id FROM course WHERE classid = ? AND teacherid = ?
+             UNION
+             -- Cours assignés via student_teacher_course
+             SELECT DISTINCT course_id FROM student_teacher_course 
+             WHERE teacher_id = ? AND class_id = ?
          )
          ORDER BY c.name",
-        [$selected_class, $teacher_id, $teacher_id, $selected_class],
-        'ssss'
+        [$teacher_id, $selected_class, $selected_class, $teacher_id, $teacher_id, $selected_class],
+        'ssssss'
     );
+    
+    // Si aucun cours n'est trouvé, afficher un message de débogage
+    if (empty($courses)) {
+        error_log("Aucun cours trouvé pour la classe $selected_class et l'enseignant $teacher_id");
+    }
 }
 
 // Préparation du contenu pour le template

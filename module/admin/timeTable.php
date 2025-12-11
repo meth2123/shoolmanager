@@ -13,8 +13,10 @@ $error_message = $_SESSION['error_message'] ?? '';
 unset($_SESSION['success_message'], $_SESSION['error_message']);
 
 // Récupérer les classes pour les filtres
-$classes_query = "SELECT id, name FROM class ORDER BY name";
-$classes_result = $link->query($classes_query);
+$classes_query = "SELECT id, name FROM class WHERE created_by = ? ORDER BY name";
+$stmt = $link->prepare($classes_query);
+$stmt->bind_param("s", $admin_id);
+$classes_result = $stmt->execute() ? $stmt->get_result() : false;
 $has_classes = $classes_result && $classes_result->num_rows > 0;
 
 // Récupérer les enseignants pour les filtres
@@ -25,32 +27,97 @@ $stmt->execute();
 $teachers_result = $stmt->get_result();
 $has_teachers = $teachers_result && $teachers_result->num_rows > 0;
 
-// Construire la requête de base
-$base_query = "
-    SELECT DISTINCT
-        cs.id,
-        cs.class_id,
-        cs.subject_id,
-        cs.teacher_id,
-        cs.slot_id,
-        cs.day_of_week,
-        cs.room,
-        cs.semester,
-        cs.academic_year,
-        cs.created_by,
-        c.name as class_name,
-        s.name as subject_name,
-        t.name as teacher_name,
-        ts.start_time,
-        ts.end_time,
-        CONCAT(ts.start_time, ' - ', ts.end_time) as time_slot
+// Vérifier la structure de la table class_schedule
+$table_columns = [];
+$columns_result = $link->query("SHOW COLUMNS FROM class_schedule");
+if ($columns_result) {
+    while ($column = $columns_result->fetch_assoc()) {
+        $table_columns[$column['Field']] = true;
+    }
+}
+
+// Vérifier et ajouter les colonnes manquantes si nécessaire
+$required_columns = [
+    'day_of_week' => ["VARCHAR(20) DEFAULT 'Lundi'", 'slot_id'],
+    'semester' => ["INT(11) DEFAULT 1", 'room'],
+    'academic_year' => ["VARCHAR(20) DEFAULT '2024-2025'", 'semester'],
+    'room' => ["VARCHAR(50) DEFAULT ''", 'day_of_week']
+];
+
+$columns_added = false;
+
+foreach ($required_columns as $column => $details) {
+    $column_exists = isset($table_columns[$column]);
+    
+    if (!$column_exists) {
+        $type = $details[0];
+        $after = $details[1];
+        $after_clause = isset($table_columns[$after]) ? "AFTER $after" : "";
+        
+        $alter_query = "ALTER TABLE class_schedule ADD COLUMN $column $type $after_clause";
+        $link->query($alter_query);
+        $columns_added = true;
+        
+        // Journaliser l'ajout de colonne
+        error_log("Ajout de la colonne $column à la table class_schedule: $alter_query");
+    }
+}
+
+// Si des colonnes ont été ajoutées, vérifier à nouveau la structure
+if ($columns_added) {
+    $table_columns = [];
+    $columns_result = $link->query("SHOW COLUMNS FROM class_schedule");
+    if ($columns_result) {
+        while ($column = $columns_result->fetch_assoc()) {
+            $table_columns[$column['Field']] = true;
+        }
+    }
+}
+
+// Vérifier l'existence des colonnes requises
+$day_of_week_exists = isset($table_columns['day_of_week']);
+$semester_exists = isset($table_columns['semester']);
+$academic_year_exists = isset($table_columns['academic_year']);
+$room_exists = isset($table_columns['room']);
+
+// Construire la requête de base en fonction des colonnes existantes
+$base_query = "SELECT DISTINCT cs.id, cs.class_id, cs.subject_id, cs.teacher_id, cs.slot_id";
+
+// Ajouter les colonnes en fonction de leur existence
+if ($day_of_week_exists) {
+    $base_query .= ", cs.day_of_week";
+} else {
+    $base_query .= ", 'Lundi' as day_of_week";
+}
+
+if ($room_exists) {
+    $base_query .= ", cs.room";
+} else {
+    $base_query .= ", '' as room";
+}
+
+if ($semester_exists) {
+    $base_query .= ", cs.semester";
+} else {
+    $base_query .= ", 1 as semester";
+}
+
+if ($academic_year_exists) {
+    $base_query .= ", cs.academic_year";
+} else {
+    $base_query .= ", '2024-2025' as academic_year";
+}
+
+// Ajouter le reste de la requête qui est commun à tous les cas
+$base_query .= ", cs.created_by, c.name as class_name, s.name as subject_name, t.name as teacher_name, 
+    ts.start_time, ts.end_time, CONCAT(ts.start_time, ' - ', ts.end_time) as time_slot
     FROM class_schedule cs
-    JOIN class c ON cs.class_id = c.id COLLATE utf8mb4_unicode_ci
-    JOIN course s ON cs.subject_id = s.id COLLATE utf8mb4_unicode_ci
-    JOIN teachers t ON cs.teacher_id = t.id COLLATE utf8mb4_unicode_ci
+    JOIN class c ON cs.class_id = c.id
+    JOIN course s ON cs.subject_id = s.id
+    JOIN teachers t ON cs.teacher_id = t.id
     JOIN time_slots ts ON cs.slot_id = ts.slot_id
-    WHERE cs.created_by = ? COLLATE utf8mb4_unicode_ci
-";
+    WHERE cs.created_by = ?";
+
 
 // Ajouter les filtres
 $params = [];
@@ -60,7 +127,7 @@ $params[] = $admin_id;
 // Filtrer par classe si demandé
 $filter_class = isset($_GET['class_id']) && !empty($_GET['class_id']) ? $_GET['class_id'] : '';
 if (!empty($filter_class)) {
-    $base_query .= " AND cs.class_id = ? COLLATE utf8mb4_unicode_ci";
+    $base_query .= " AND cs.class_id = ?";
     $types .= "s";
     $params[] = $filter_class;
 }
@@ -68,13 +135,23 @@ if (!empty($filter_class)) {
 // Filtrer par enseignant si demandé
 $filter_teacher = isset($_GET['teacher_id']) && !empty($_GET['teacher_id']) ? $_GET['teacher_id'] : '';
 if (!empty($filter_teacher)) {
-    $base_query .= " AND cs.teacher_id = ? COLLATE utf8mb4_unicode_ci";
+    $base_query .= " AND cs.teacher_id = ?";
     $types .= "s";
     $params[] = $filter_teacher;
 }
 
 // Ajouter l'ordre pour éviter les répétitions et organiser logiquement
-$base_query .= " ORDER BY cs.day_of_week, ts.start_time, c.name";
+$order_by = " ORDER BY ";
+
+// Ajouter les colonnes de tri en fonction de leur existence
+if ($day_of_week_exists) {
+    $order_by .= "cs.day_of_week, ";
+}
+
+// Toujours trier par heure de début et nom de classe
+$order_by .= "ts.start_time, c.name";
+
+$base_query .= $order_by;
 
 // Exécuter la requête finale
 $stmt = $link->prepare($base_query);
@@ -91,9 +168,14 @@ $has_schedules = $schedules_result && $schedules_result->num_rows > 0;
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <h2 class="card-title mb-0">Gestion de l'Emploi du Temps</h2>
-                        <a href="createTimeTable.php" class="btn btn-primary">
-                            <i class="fas fa-plus-circle me-2"></i>Ajouter un cours
-                        </a>
+                        <div>
+                            <a href="clean_duplicate_timetable.php" class="btn btn-outline-secondary me-2">
+                                <i class="fas fa-broom me-2"></i>Nettoyer les doublons
+                            </a>
+                            <a href="createTimeTable.php" class="btn btn-primary">
+                                <i class="fas fa-plus-circle me-2"></i>Ajouter un cours
+                            </a>
+                        </div>
                     </div>
                     
                     <!-- Formulaire de filtrage -->

@@ -1,6 +1,6 @@
 <?php
 include_once('../../service/mysqlcon.php');
-$check = $_SESSION['login_id'];
+$check = $_SESSION['staff_id'];
 
 // Utilisation de requête préparée pour plus de sécurité
 $sql = "SELECT name FROM staff WHERE id = ?";

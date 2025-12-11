@@ -47,10 +47,12 @@
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1>404 Not Found</h1>
-        <p>La page que vous recherchez est en cours de développement ou n'existe pas.</p>
-        <a href="index.php">Retour au tableau de bord</a>
-    </div>
+    <?php if (!isset($_SESSION['teacher_id'])) { ?>
+<div class="container">
+    <h1>404 Not Found</h1>
+    <p>La page que vous recherchez est en cours de développement ou n'existe pas.</p>
+    <a href="index.php">Retour au tableau de bord</a>
+</div>
+<?php } ?>
 </body>
 </html>

@@ -1,6 +1,7 @@
 <?php  
 include_once('main.php');
  $emn = $_REQUEST['classname'];
+ $check = $_SESSION['student_id'];
 
 
 $courses = "SELECT DISTINCT id,name FROM course WHERE classid in (select id from class where  name='$emn') and studentid='$check'";

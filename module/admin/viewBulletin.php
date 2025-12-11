@@ -41,26 +41,57 @@ if (!$student) {
 }
 
 // Récupérer les notes de l'élève pour la période
-$grades = db_fetch_all(
-    "SELECT 
-        c.name as course_name,
-        c.coefficient as course_coefficient,
-        stc.grade_type,
-        stc.grade_number,
-        stc.grade,
-        stc.coefficient as grade_coefficient,
-        stc.semester,
-        t.name as teacher_name
-     FROM student_teacher_course stc
-     JOIN course c ON stc.course_id = c.id
-     JOIN teachers t ON stc.teacher_id = t.id
-     WHERE stc.student_id = ?
-     AND stc.class_id = ?
-     AND stc.semester = ?
-     ORDER BY c.name, stc.grade_type, stc.grade_number",
-    [$student_id, $class_id, $period],
-    'sss'
+// Vérifier si la table des coefficients spécifiques aux classes existe
+$check_table = db_fetch_row(
+    "SHOW TABLES LIKE 'class_course_coefficients'"
 );
+
+if ($check_table) {
+    // Utiliser les coefficients spécifiques à la classe si disponibles
+    $grades = db_fetch_all(
+        "SELECT 
+            c.name as course_name,
+            COALESCE(ccc.coefficient, c.coefficient, 1) as course_coefficient,
+            stc.grade_type,
+            stc.grade_number,
+            stc.grade,
+            stc.coefficient as grade_coefficient,
+            stc.semester,
+            t.name as teacher_name
+         FROM student_teacher_course stc
+         JOIN course c ON stc.course_id = c.id
+         JOIN teachers t ON stc.teacher_id = t.id
+         LEFT JOIN class_course_coefficients ccc ON c.id = ccc.course_id AND ccc.class_id = ?
+         WHERE stc.student_id = ?
+         AND stc.class_id = ?
+         AND stc.semester = ?
+         ORDER BY c.name, stc.grade_type, stc.grade_number",
+        [$class_id, $student_id, $class_id, $period],
+        'ssss'
+    );
+} else {
+    // Utiliser les coefficients généraux des cours si la table n'existe pas
+    $grades = db_fetch_all(
+        "SELECT 
+            c.name as course_name,
+            c.coefficient as course_coefficient,
+            stc.grade_type,
+            stc.grade_number,
+            stc.grade,
+            stc.coefficient as grade_coefficient,
+            stc.semester,
+            t.name as teacher_name
+         FROM student_teacher_course stc
+         JOIN course c ON stc.course_id = c.id
+         JOIN teachers t ON stc.teacher_id = t.id
+         WHERE stc.student_id = ?
+         AND stc.class_id = ?
+         AND stc.semester = ?
+         ORDER BY c.name, stc.grade_type, stc.grade_number",
+        [$student_id, $class_id, $period],
+        'sss'
+    );
+}
 
 // Supprimer la requête des absences et les statistiques
 $query = "
@@ -71,10 +102,10 @@ SELECT
     t.name as teacher_name,
     'present' as status
 FROM attendance a
-JOIN student_teacher_course stc ON a.attendedid = stc.student_id
-JOIN course c ON stc.course_id = c.id
-JOIN teachers t ON stc.teacher_id = t.id
-WHERE stc.student_id = ?
+JOIN student_teacher_course stc ON a.attendedid = stc.student_id COLLATE utf8mb4_general_ci
+JOIN course c ON stc.course_id = c.id COLLATE utf8mb4_general_ci
+JOIN teachers t ON stc.teacher_id = t.id COLLATE utf8mb4_general_ci
+WHERE stc.student_id = ? COLLATE utf8mb4_general_ci
 ORDER BY a.date DESC, TIME(a.date) ASC";
 
 $stmt = $conn->prepare($query);
@@ -127,9 +158,31 @@ foreach ($courses as $course) {
     }
 }
 
+// Pré-traitement pour éliminer les doublons d'examens
+$filtered_grades = [];
+$grade_keys = [];
+
+// Créer un tableau temporaire pour identifier les examens avec notes
+foreach ($grades as $grade) {
+    $key = $grade['course_name'] . '-' . $grade['grade_type'] . '-' . $grade['grade_number'];
+    if (!isset($grade_keys[$key]) || ($grade['grade'] && !$grade_keys[$key]['has_grade'])) {
+        $grade_keys[$key] = [
+            'index' => count($filtered_grades),
+            'has_grade' => !empty($grade['grade'])
+        ];
+        $filtered_grades[] = $grade;
+    }
+}
+
 // Calculer les moyennes par matière
 $course_averages = [];
-foreach ($grades as $grade) {
+
+foreach ($filtered_grades as $grade) {
+    // Ignorer les entrées sans note (sauf si c'est la seule entrée pour ce type d'évaluation)
+    if (empty($grade['grade'])) {
+        continue;
+    }
+    
     $course_name = $grade['course_name'];
     if (!isset($course_averages[$course_name])) {
         $course_averages[$course_name] = [
@@ -142,10 +195,10 @@ foreach ($grades as $grade) {
     }
     $course_averages[$course_name]['grades'][] = $grade;
     $course_averages[$course_name]['grade_count']++; // Incrémenter le compteur
-    // Utiliser uniquement le coefficient de la matière pour chaque note
-    $weighted_grade = $grade['grade'] * ($grade['course_coefficient'] ?? 1);
+    // Utiliser le coefficient de la NOTE (grade_coefficient) pour chaque note
+    $weighted_grade = $grade['grade'] * ($grade['grade_coefficient'] ?? 1);
     $course_averages[$course_name]['total_points'] += $weighted_grade;
-    $course_averages[$course_name]['total_coefficients'] += ($grade['course_coefficient'] ?? 1);
+    $course_averages[$course_name]['total_coefficients'] += ($grade['grade_coefficient'] ?? 1);
 }
 
 // Calculer la moyenne générale
@@ -215,15 +268,13 @@ foreach ($class_averages as $index => $student) {
     }
 }
 
-// Déterminer la mention
+// Déterminer la mention selon les nouveaux critères
 $mention = '';
 if ($general_average >= 16) {
-    $mention = 'Très Bien';
-} elseif ($general_average >= 14) {
     $mention = 'Bien';
 } elseif ($general_average >= 12) {
     $mention = 'Assez Bien';
-} elseif ($general_average >= 10) {
+} elseif ($general_average >= 9.99) {
     $mention = 'Passable';
 } else {
     $mention = 'Insuffisant';
@@ -234,18 +285,16 @@ function safe_html($value) {
     return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
 }
 
-// Déterminer la couleur de la mention pour Bootstrap
+// Déterminer la couleur de la mention pour Bootstrap selon les nouveaux critères
 $mention_color = '';
 if ($general_average >= 16) {
-    $mention_color = 'text-success';
-} elseif ($general_average >= 14) {
-    $mention_color = 'text-primary';
+    $mention_color = 'text-success'; // Bien (vert)
 } elseif ($general_average >= 12) {
-    $mention_color = 'text-info';
-} elseif ($general_average >= 10) {
-    $mention_color = 'text-secondary';
+    $mention_color = 'text-primary'; // Assez bien (bleu)
+} elseif ($general_average >= 9.99) {
+    $mention_color = 'text-warning'; // Passable (jaune)
 } else {
-    $mention_color = 'text-danger';
+    $mention_color = 'text-danger'; // Insuffisant (rouge)
 }
 
 $content = '
@@ -305,7 +354,7 @@ foreach ($course_averages as $course_name => $course) {
                 <td>' . 
                     safe_html($grade['grade']) . '/20</td>
                 <td>' . 
-                    safe_html($course['course_coefficient']) . '</td>
+                    safe_html($grade['grade_coefficient']) . '</td>
                 <td>' . 
                     safe_html($grade['teacher_name']) . '</td>
             </tr>';
@@ -316,21 +365,19 @@ foreach ($course_averages as $course_name => $course) {
     $course_average = $course['total_coefficients'] > 0 ? 
         round($course['total_points'] / $course['total_coefficients'], 2) : 0;
     
-    // Calculer le coefficient total (coefficient de la matière × nombre d'évaluations)
-    $total_coefficient = $course['course_coefficient'] * $course['grade_count'];
+    // Calculer le total des coefficients (somme des coefficients des notes)
+    $total_coefficient = $course['total_coefficients'];
     
-    // Déterminer la classe de couleur pour la moyenne
+    // Déterminer la classe de couleur pour la moyenne selon les nouveaux critères
     $avg_color_class = '';
     if ($course_average >= 16) {
-        $avg_color_class = 'text-success fw-bold';
-    } elseif ($course_average >= 14) {
-        $avg_color_class = 'text-primary fw-bold';
+        $avg_color_class = 'text-success fw-bold'; // Bien (vert)
     } elseif ($course_average >= 12) {
-        $avg_color_class = 'text-info fw-bold';
-    } elseif ($course_average >= 10) {
-        $avg_color_class = 'text-secondary fw-bold';
+        $avg_color_class = 'text-primary fw-bold'; // Assez bien (bleu)
+    } elseif ($course_average >= 9.99) {
+        $avg_color_class = 'text-warning fw-bold'; // Passable (jaune)
     } else {
-        $avg_color_class = 'text-danger fw-bold';
+        $avg_color_class = 'text-danger fw-bold'; // Insuffisant (rouge)
     }
     
     $content .= '
@@ -342,9 +389,7 @@ foreach ($course_averages as $course_name => $course) {
                 number_format($course_average, 2) . '/20</td>
             <td colspan="2" class="small">
                 Coef. matière: ' . safe_html($course['course_coefficient']) . ' | 
-                Coef. total: ' . number_format($total_coefficient, 2) . ' (' . 
-                safe_html($course['grade_count']) . ' éval. × ' . 
-                safe_html($course['course_coefficient']) . ')
+                Coef. total: ' . number_format($total_coefficient, 2) . ' (somme coef notes)
             </td>
         </tr>';
 }
@@ -362,7 +407,10 @@ $content .= '
                 <div class="row text-center">
                     <div class="col-md-4">
                         <p class="small text-muted mb-1">Moyenne générale</p>
-                        <p class="display-6 fw-bold ' . ($general_average >= 10 ? 'text-success' : 'text-danger') . '">' . 
+                        <p class="display-6 fw-bold ' . 
+                            ($general_average >= 16 ? 'text-success' : 
+                            ($general_average >= 12 ? 'text-primary' : 
+                            ($general_average >= 9.99 ? 'text-warning' : 'text-danger'))) . '">' . 
                             number_format($general_average, 2) . '/20</p>
                     </div>
                     <div class="col-md-4">

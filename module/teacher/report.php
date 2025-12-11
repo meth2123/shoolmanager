@@ -3,12 +3,12 @@ include_once('main.php');
 include_once('../../service/db_utils.php');
 
 // Vérification de la session
-if (!isset($_SESSION['login_id'])) {
+if (!isset($_SESSION['teacher_id'])) {
     header("Location: ../../index.php");
     exit();
 }
 
-$teacher_id = $_SESSION['login_id'];
+$teacher_id = $_SESSION['teacher_id'];
 
 // Traiter la soumission des présences
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mark_attendance'])) {

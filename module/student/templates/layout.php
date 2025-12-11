@@ -56,6 +56,15 @@ $notificationBell = new NotificationBell($link, $check, 'student');
             <a href="course.php" class="bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out">
                 <i class="fas fa-graduation-cap mr-2"></i>Mes cours et résultats
             </a>
+            <a href="timetable.php" class="bg-indigo-500 hover:bg-indigo-600 text-white px-6 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out">
+                <i class="fas fa-clock mr-2"></i>Emploi du temps
+            </a>
+            <a href="documents.php" class="bg-teal-500 hover:bg-teal-600 text-white px-6 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out">
+                <i class="fas fa-file-alt mr-2"></i>Documents
+            </a>
+            <a href="chat.php" class="bg-purple-500 hover:bg-purple-600 text-white px-6 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out">
+                <i class="fas fa-comments mr-2"></i>Chat
+            </a>
             <a href="exam.php" class="bg-purple-500 hover:bg-purple-600 text-white px-6 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out">
                 <i class="fas fa-calendar-alt mr-2"></i>Planning des examens
             </a>

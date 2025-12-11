@@ -3,7 +3,7 @@ include_once('main.php');
 include_once('../../service/db_utils.php');
 
 // Vérification des droits d'administrateur
-if (!isset($check) || !isset($login_session)) {
+if (!isset($admin_id) || !isset($login_session)) {
     echo '<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
             <strong class="font-bold">Erreur!</strong>
             <span class="block sm:inline">Accès non autorisé.</span>
@@ -14,7 +14,7 @@ if (!isset($check) || !isset($login_session)) {
 // Vérification supplémentaire que l'utilisateur est bien un admin
 $is_admin = db_fetch_row(
     "SELECT 1 FROM admin WHERE id = ?",
-    [$check],
+    [$admin_id],
     's'
 );
 
@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_course'])) {
         $result = db_execute(
             "INSERT INTO takencoursebyteacher (courseid, teacherid, created_by) 
              VALUES (?, ?, ?)",
-            [$course_id, $teacher_id, $check],
+            [$course_id, $teacher_id, $admin_id],
             'sss'
         );
         
@@ -65,14 +65,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_assignment']))
     // Vérifier que l'admin peut supprimer cette assignation
     $can_delete = db_fetch_row(
         "SELECT 1 FROM takencoursebyteacher WHERE id = ? AND created_by = ?",
-        [$assignment_id, $check],
+        [$assignment_id, $admin_id],
         'ss'
     );
     
     if ($can_delete) {
         $result = db_execute(
             "DELETE FROM takencoursebyteacher WHERE id = ? AND created_by = ?",
-            [$assignment_id, $check],
+            [$assignment_id, $admin_id],
             'ss'
         );
         
@@ -89,14 +89,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_assignment']))
 // Récupération des enseignants créés par cet admin
 $teachers = db_fetch_all(
     "SELECT id, name FROM teachers WHERE created_by = ? ORDER BY name",
-    [$check],
+    [$admin_id],
     's'
 );
 
 // Récupération des cours créés par cet admin
 $courses = db_fetch_all(
     "SELECT DISTINCT id, name FROM course WHERE created_by = ? ORDER BY name",
-    [$check],
+    [$admin_id],
     's'
 );
 
@@ -110,7 +110,7 @@ $assignments = db_fetch_all(
      JOIN course c ON t.courseid = c.id
      WHERE t.created_by = ?
      ORDER BY te.name, c.name",
-    [$check],
+    [$admin_id],
     's'
 );
 ?>

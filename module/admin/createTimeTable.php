@@ -27,9 +27,16 @@ $stmt->execute();
 $teachers_result = $stmt->get_result();
 $has_teachers = $teachers_result && $teachers_result->num_rows > 0;
 
-// Récupérer les matières (cours)
-$subjects_query = "SELECT c.id, c.name, c.teacherid, c.classid FROM course c ORDER BY c.name";
-$subjects_result = $link->query($subjects_query);
+// Récupérer les matières (cours) uniquement pour les classes et enseignants assignés par cet administrateur
+$subjects_query = "SELECT c.id, c.name, c.teacherid, c.classid 
+                  FROM course c 
+                  JOIN teachers t ON c.teacherid = t.id 
+                  WHERE t.created_by = ? 
+                  ORDER BY c.name";
+$stmt = $link->prepare($subjects_query);
+$stmt->bind_param("s", $admin_id);
+$stmt->execute();
+$subjects_result = $stmt->get_result();
 $has_subjects = $subjects_result && $subjects_result->num_rows > 0;
 
 // Préparer les données pour JavaScript
@@ -98,50 +105,73 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
         empty($semester) || empty($academic_year)) {
         $error_message = "Tous les champs sont obligatoires";
     } else {
-        // Vérifier si cet emploi du temps existe déjà (tous les champs qui constituent l'index unique)
+        // Vérifier d'abord si l'enseignant est bien assigné à cette classe et cette matière
         $stmt = $link->prepare("
-            SELECT COUNT(*) as count FROM class_schedule 
-            WHERE class_id = ? AND subject_id = ? AND teacher_id = ? AND slot_id = ? AND day_of_week = ? AND semester = ? AND academic_year = ?
+            SELECT COUNT(*) as count FROM course 
+            WHERE id = ? AND teacherid = ? AND classid = ?
         ");
-        $stmt->bind_param("sssssss", $class_id, $subject_id, $teacher_id, $slot_id, $day_of_week, $semester, $academic_year);
+        $stmt->bind_param("sss", $subject_id, $teacher_id, $class_id);
         $stmt->execute();
         $result = $stmt->get_result();
-        $duplicate_entry = $result->fetch_assoc()['count'] > 0;
+        $valid_assignment = $result->fetch_assoc()['count'] > 0;
         
-        if ($duplicate_entry) {
-            $error_message = "Cet emploi du temps existe déjà pour cette classe, cette matière, cet enseignant et ce créneau";
+        if (!$valid_assignment) {
+            $error_message = "Cet enseignant n'est pas assigné à cette classe pour cette matière. Veuillez vérifier les assignations.";
         } else {
-            // Vérifier les conflits pour la classe (même classe, même créneau, même jour)
+            // Vérifier si cet emploi du temps existe déjà (tous les champs qui constituent l'index unique)
             $stmt = $link->prepare("
                 SELECT COUNT(*) as count FROM class_schedule 
-                WHERE class_id = ? AND slot_id = ? AND day_of_week = ? AND semester = ? AND academic_year = ?
+                WHERE class_id = ? AND subject_id = ? AND teacher_id = ? AND slot_id = ? AND day_of_week = ? AND semester = ? AND academic_year = ? AND CONVERT(created_by USING utf8mb4) = CONVERT(? USING utf8mb4)
             ");
-            $stmt->bind_param("sssss", $class_id, $slot_id, $day_of_week, $semester, $academic_year);
+            $stmt->bind_param("sssissss", $class_id, $subject_id, $teacher_id, $slot_id, $day_of_week, $semester, $academic_year, $admin_id);
             $stmt->execute();
             $result = $stmt->get_result();
-            $class_conflict = $result->fetch_assoc()['count'] > 0;
+            $duplicate_entry = $result->fetch_assoc()['count'] > 0;
             
-            // Vérifier les conflits pour l'enseignant (même enseignant, même créneau, même jour)
-            $stmt = $link->prepare("
-                SELECT COUNT(*) as count FROM class_schedule 
-                WHERE teacher_id = ? AND slot_id = ? AND day_of_week = ? AND semester = ? AND academic_year = ?
-            ");
-            $stmt->bind_param("sssss", $teacher_id, $slot_id, $day_of_week, $semester, $academic_year);
-            $stmt->execute();
-            $result = $stmt->get_result();
-            $teacher_conflict = $result->fetch_assoc()['count'] > 0;
+            if ($duplicate_entry) {
+                $error_message = "Cet emploi du temps existe déjà pour cette classe, cette matière, cet enseignant et ce créneau";
+            } else {
+                // Vérifier les conflits pour la classe (même classe, même créneau, même jour) - uniquement pour cet administrateur
+                $stmt = $link->prepare("
+                    SELECT COUNT(*) as count FROM class_schedule 
+                    WHERE class_id = ? AND slot_id = ? AND day_of_week = ? AND semester = ? AND academic_year = ? 
+                    AND CONVERT(created_by USING utf8mb4) = CONVERT(? USING utf8mb4)
+                ");
+                $stmt->bind_param("ssisss", $class_id, $slot_id, $day_of_week, $semester, $academic_year, $admin_id);
+                $stmt->execute();
+                $result = $stmt->get_result();
+                $class_conflict = $result->fetch_assoc()['count'] > 0;
+                
+                // Vérifier les conflits pour l'enseignant (même enseignant, même créneau, même jour) - uniquement pour cet administrateur
+                $stmt = $link->prepare("
+                    SELECT COUNT(*) as count FROM class_schedule 
+                    WHERE teacher_id = ? AND slot_id = ? AND day_of_week = ? AND semester = ? AND academic_year = ? 
+                    AND CONVERT(created_by USING utf8mb4) = CONVERT(? USING utf8mb4)
+                ");
+                $stmt->bind_param("ssisss", $teacher_id, $slot_id, $day_of_week, $semester, $academic_year, $admin_id);
+                $stmt->execute();
+                $result = $stmt->get_result();
+                $teacher_conflict = $result->fetch_assoc()['count'] > 0;
+                
+                // Journaliser les vérifications de conflit pour le débogage
+                error_log("Vérification des conflits - Classe: " . ($class_conflict ? 'OUI' : 'NON') . ", Enseignant: " . ($teacher_conflict ? 'OUI' : 'NON'));
+            
+                // Récupérer les détails des conflits pour le débogage
+                if ($class_conflict) {
             
             if ($class_conflict) {
                 $error_message = "Cette classe a déjà un cours programmé sur ce créneau";
+                error_log("Création d'emploi du temps bloquée: Conflit de classe");
             } else if ($teacher_conflict) {
                 $error_message = "Cet enseignant a déjà un cours programmé sur ce créneau";
+                error_log("Création d'emploi du temps bloquée: Conflit d'enseignant");
             } else {
                 // Vérifier et ajouter les colonnes nécessaires si elles n'existent pas
                 $required_columns = [
-                    'day_of_week' => "ALTER TABLE class_schedule ADD COLUMN day_of_week VARCHAR(20) NOT NULL AFTER slot_id",
-                    'semester' => "ALTER TABLE class_schedule ADD COLUMN semester VARCHAR(10) NOT NULL AFTER day_of_week",
-                    'academic_year' => "ALTER TABLE class_schedule ADD COLUMN academic_year VARCHAR(10) NOT NULL AFTER semester",
-                    'room' => "ALTER TABLE class_schedule ADD COLUMN room VARCHAR(50) NOT NULL AFTER academic_year"
+                    'day_of_week' => "ALTER TABLE class_schedule ADD COLUMN day_of_week VARCHAR(20) NOT NULL DEFAULT 'Lundi' AFTER slot_id",
+                    'semester' => "ALTER TABLE class_schedule ADD COLUMN semester VARCHAR(10) NOT NULL DEFAULT '1' AFTER day_of_week",
+                    'academic_year' => "ALTER TABLE class_schedule ADD COLUMN academic_year VARCHAR(10) NOT NULL DEFAULT '2024-2025' AFTER semester",
+                    'room' => "ALTER TABLE class_schedule ADD COLUMN room VARCHAR(50) NOT NULL DEFAULT '' AFTER academic_year"
                 ];
                 
                 foreach ($required_columns as $column => $query) {
@@ -149,26 +179,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                     if ($column_exists && $column_exists->num_rows == 0) {
                         // La colonne n'existe pas, nous allons l'ajouter
                         $link->query($query);
+                        error_log("Colonne ajoutée à la table class_schedule: $column");
                     }
                 }
-                // Insérer le nouvel emploi du temps
-                $stmt = $link->prepare("
-                    INSERT INTO class_schedule 
-                    (class_id, subject_id, teacher_id, slot_id, day_of_week, 
-                    room, semester, academic_year, created_by) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ");
-                $stmt->bind_param("sssisssss", 
-                    $class_id, $subject_id, $teacher_id, $slot_id, 
-                    $day_of_week, $room, $semester, $academic_year, $admin_id
-                );
                 
-                if ($stmt->execute()) {
-                    $success_message = "Emploi du temps créé avec succès";
-                    // Rediriger vers la page principale après un court délai
-                    header("refresh:2;url=timeTable.php");
+                // Double vérification des conflits avant l'insertion - uniquement pour cet administrateur
+                $final_check_query = "SELECT COUNT(*) as count FROM class_schedule 
+                                     WHERE ((class_id = ? AND slot_id = ? AND day_of_week = ? AND semester = ? AND academic_year = ?)
+                                     OR (teacher_id = ? AND slot_id = ? AND day_of_week = ? AND semester = ? AND academic_year = ?))
+                                     AND CONVERT(created_by USING utf8mb4) = CONVERT(? USING utf8mb4)";
+                $stmt = $link->prepare($final_check_query);
+                $stmt->bind_param("ssissssisss", 
+                    $class_id, $slot_id, $day_of_week, $semester, $academic_year,
+                    $teacher_id, $slot_id, $day_of_week, $semester, $academic_year,
+                    $admin_id
+                );
+                $stmt->execute();
+                $result = $stmt->get_result();
+                $any_conflict = $result->fetch_assoc()['count'] > 0;
+                
+                if ($any_conflict) {
+                    $error_message = "Un conflit a été détecté lors de la vérification finale. Emploi du temps non créé.";
+                    error_log("Conflit détecté lors de la vérification finale");
                 } else {
-                    $error_message = "Erreur lors de la création de l'emploi du temps: " . $link->error;
+                    // Insérer le nouvel emploi du temps
+                    $stmt = $link->prepare("
+                        INSERT INTO class_schedule 
+                        (class_id, subject_id, teacher_id, slot_id, day_of_week, 
+                        room, semester, academic_year, created_by) 
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ");
+                    $stmt->bind_param("sssisssss", 
+                        $class_id, $subject_id, $teacher_id, $slot_id, 
+                        $day_of_week, $room, $semester, $academic_year, $admin_id
+                    );
+                    
+                    if ($stmt->execute()) {
+                        $success_message = "Emploi du temps créé avec succès";
+                        error_log("Emploi du temps créé avec succès pour la classe $class_id et l'enseignant $teacher_id");
+                        // Rediriger vers la page principale après un court délai
+                        header("refresh:2;url=timeTable.php");
+                    } else {
+                        $error_message = "Erreur lors de la création de l'emploi du temps: " . $link->error;
+                        error_log("Erreur lors de la création de l'emploi du temps: " . $link->error);
+                    }
                 }
             }
         }
@@ -522,4 +576,6 @@ EOT;
 
 $content = ob_get_clean();
 include('templates/layout.php');
+
 ?>
+

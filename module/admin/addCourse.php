@@ -30,6 +30,21 @@ $teacher_result = $teacher_stmt->get_result();
 
 $content = '
 <div class="container py-4">
+    <!-- Bouton d\'importation Excel -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="alert alert-info d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="fas fa-file-excel me-2"></i>
+                    <strong>Importation en masse</strong> - Téléversez un fichier Excel pour ajouter plusieurs cours à la fois
+                </div>
+                <a href="importCourses.php" class="btn btn-success">
+                    <i class="fas fa-upload me-2"></i>Importer depuis Excel
+                </a>
+            </div>
+        </div>
+    </div>
+
     <div class="row justify-content-center">
         <div class="col-12 col-lg-8">
             <div class="mb-4">
@@ -43,7 +58,6 @@ $content = '
                 </div>
                 <div class="card-body">
                     <form action="includes/process_course.php" method="POST">
-                        <input type="hidden" name="action" value="add">
                         <input type="hidden" name="created_by" value="' . htmlspecialchars($admin_id) . '">
                         
                         <div class="mb-3">

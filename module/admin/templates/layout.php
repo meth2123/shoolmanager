@@ -300,9 +300,9 @@ $loged_user_name = $login_session ?? 'Administrateur';
                 </a>
             </li>
             <li>
-                <a href="<?php echo $base_path; ?>timeTable.php" class="<?php echo basename($_SERVER['PHP_SELF']) === 'timeTable.php' || basename($_SERVER['PHP_SELF']) === 'createTimeTable.php' || basename($_SERVER['PHP_SELF']) === 'updateTimeTable.php' || basename($_SERVER['PHP_SELF']) === 'viewTeacherSchedules.php' || basename($_SERVER['PHP_SELF']) === 'viewClassSchedules.php' ? 'active' : ''; ?>">
+                <a href="<?php echo $base_path; ?>new_timetable.php" class="<?php echo basename($_SERVER['PHP_SELF']) === 'new_timetable.php' || basename($_SERVER['PHP_SELF']) === 'new_create_timetable.php' || basename($_SERVER['PHP_SELF']) === 'new_edit_timetable.php' ? 'active' : ''; ?>">
                     <i class="fas fa-calendar-alt"></i>
-                    <span>Emploi du temps</span>
+                    <span>Nouvel Emploi du temps</span>
                 </a>
             </li>
             <li>
@@ -335,18 +335,7 @@ $loged_user_name = $login_session ?? 'Administrateur';
                     <span>Bulletins</span>
                 </a>
             </li>
-            <li>
-                <a href="<?php echo $base_path; ?>payment.php" class="<?php echo basename($_SERVER['PHP_SELF']) === 'payment.php' ? 'active' : ''; ?>">
-                    <i class="fas fa-money-bill"></i>
-                    <span>Paiements</span>
-                </a>
-            </li>
-            <li>
-                <a href="<?php echo $base_path; ?>salary.php" class="<?php echo basename($_SERVER['PHP_SELF']) === 'salary.php' ? 'active' : ''; ?>">
-                    <i class="fas fa-wallet"></i>
-                    <span>Salaires</span>
-                </a>
-            </li>
+            
         </ul>
     </div>
 

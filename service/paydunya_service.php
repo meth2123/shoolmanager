@@ -111,6 +111,13 @@ class PayDunyaService {
             $result = $this->sdk->confirmInvoice($data['token']);
             
             if ($result['status'] === "completed") {
+                // Double vérification du montant payé
+                if (!isset($result['total_amount']) || (float)$result['total_amount'] !== (float)$this->config['subscription']['amount']) {
+                    error_log("ALERTE SÉCURITÉ: Tentative de paiement avec un montant incorrect : " . 
+                             ($result['total_amount'] ?? 'non défini') . " au lieu de " . $this->config['subscription']['amount']);
+                    throw new Exception("Montant payé incorrect ou manipulation détectée");
+                }
+                
                 $this->db->begin_transaction();
 
                 try {
@@ -119,19 +126,43 @@ class PayDunyaService {
                         throw new Exception("ID d'abonnement manquant");
                     }
 
-                    // Mettre à jour le statut de paiement
-                    $stmt = $this->db->prepare("
-                        UPDATE subscriptions 
-                        SET payment_status = 'completed', 
-                            payment_date = NOW(),
-                            receipt_url = ?
-                        WHERE id = ? AND payment_status = 'pending'
-                    ");
-                    $stmt->bind_param("si", $result['receipt_url'], $subscription_id);
+                    // Vérifier d'abord si c'est un renouvellement ou un nouvel abonnement
+                    $check_stmt = $this->db->prepare("SELECT payment_status FROM subscriptions WHERE id = ?");
+                    $check_stmt->bind_param("i", $subscription_id);
+                    $check_stmt->execute();
+                    $current_status = $check_stmt->get_result()->fetch_assoc()['payment_status'];
+                    
+                    $is_renewal = ($current_status === 'expired');
+                    
+                    if ($is_renewal) {
+                        // RENOUVELLEMENT : Mettre à jour l'abonnement expiré
+                        $new_expiry_date = date('Y-m-d H:i:s', strtotime('+1 month'));
+                        $stmt = $this->db->prepare("
+                            UPDATE subscriptions 
+                            SET payment_status = 'completed', 
+                                payment_date = NOW(),
+                                expiry_date = ?,
+                                receipt_url = ?,
+                                updated_at = NOW()
+                            WHERE id = ? AND payment_status = 'expired'
+                        ");
+                        $stmt->bind_param("ssi", $new_expiry_date, $result['receipt_url'], $subscription_id);
+                    } else {
+                        // NOUVEL ABONNEMENT : Mettre à jour le statut pending
+                        $stmt = $this->db->prepare("
+                            UPDATE subscriptions 
+                            SET payment_status = 'completed', 
+                                payment_date = NOW(),
+                                receipt_url = ?
+                            WHERE id = ? AND payment_status = 'pending'
+                        ");
+                        $stmt->bind_param("si", $result['receipt_url'], $subscription_id);
+                    }
+                    
                     $stmt->execute();
 
                     if ($stmt->affected_rows === 0) {
-                        throw new Exception("Abonnement non trouvé ou déjà payé");
+                        throw new Exception("Abonnement non trouvé ou statut incorrect");
                     }
 
                     // Récupérer les informations de l'abonnement
@@ -140,35 +171,62 @@ class PayDunyaService {
                     $stmt->execute();
                     $subscription = $stmt->get_result()->fetch_assoc();
 
-                    // Générer l'ID admin et le mot de passe
-                    $admin_id = $this->generateAdminId($subscription['school_name']);
-                    $password = $this->generatePassword();
+                    if (!$is_renewal) {
+                        // NOUVEL ABONNEMENT : Créer le compte admin
+                        $admin_id = $this->generateAdminId($subscription['school_name']);
+                        $password = $this->generatePassword();
 
-                    // Créer le compte admin
-                    $stmt = $this->db->prepare("
-                        INSERT INTO users (
-                            username, password, email, phone, role, 
-                            school_id, created_at, status
-                        ) VALUES (?, ?, ?, ?, 'admin', ?, NOW(), 'active')
-                    ");
-                    $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-                    $stmt->bind_param(
-                        "ssssi", 
-                        $admin_id, 
-                        $hashed_password, 
-                        $subscription['admin_email'],
-                        $subscription['admin_phone'],
-                        $subscription['id']
-                    );
-                    $stmt->execute();
+                        // Hasher le mot de passe pour une meilleure sécurité
+                        $hashed_password = md5($password); // Utilisation de md5 pour la compatibilité avec le système existant
+                        
+                        // Créer le compte admin dans la table users (structure réelle)
+                        $stmt = $this->db->prepare("
+                            INSERT INTO users (
+                                userid, password, usertype
+                            ) VALUES (?, ?, 'admin')
+                        ");
+                        $stmt->bind_param(
+                            "ss", 
+                            $admin_id, 
+                            $hashed_password
+                        );
+                        
+                        // Créer l'entrée correspondante dans la table admin
+                        $stmt2 = $this->db->prepare("
+                            INSERT INTO admin (
+                                id, name, password, phone, email, dob, hiredate, address, sex
+                            ) VALUES (?, ?, ?, ?, ?, CURDATE(), CURDATE(), ?, 'Homme')
+                        ");
+                        $admin_name = 'Admin ' . $subscription['school_name'];
+                        $address = 'Adresse par défaut';
+                        $stmt2->bind_param(
+                            "ssssss", 
+                            $admin_id, 
+                            $admin_name,
+                            $hashed_password, // Utiliser le mot de passe hashé également dans la table admin
+                            $subscription['admin_phone'],
+                            $subscription['admin_email'],
+                            $address
+                        );
+                        
+                        // Exécuter les deux requêtes d'insertion
+                        $stmt->execute();
+                        $stmt2->execute();
 
-                    // Envoyer les identifiants par email
-                    $this->sendCredentialsEmail(
-                        $subscription['admin_email'],
-                        $admin_id,
-                        $password,
-                        $subscription['school_name']
-                    );
+                        // Envoyer les identifiants par email
+                        $this->sendCredentialsEmail(
+                            $subscription['admin_email'],
+                            $admin_id,
+                            $password,
+                            $subscription['school_name']
+                        );
+                    } else {
+                        // RENOUVELLEMENT : Envoyer un email de confirmation
+                        $this->sendRenewalConfirmationEmail(
+                            $subscription['admin_email'],
+                            $subscription['school_name']
+                        );
+                    }
 
                     $this->db->commit();
                     return true;
@@ -307,6 +365,90 @@ class PayDunyaService {
 
         } catch (Exception $e) {
             error_log("Erreur lors de l'envoi de l'email de confirmation : " . $mail->ErrorInfo);
+            return false;
+        }
+    }
+
+    /**
+     * Envoie un email de confirmation de renouvellement
+     */
+    private function sendRenewalConfirmationEmail($email, $school_name) {
+        try {
+            $mail = new PHPMailer(true);
+            
+            // Configuration SMTP
+            $mail->isSMTP();
+            $mail->Host = $this->config['mail']['smtp_host'];
+            $mail->SMTPAuth = true;
+            $mail->Username = $this->config['mail']['smtp_username'];
+            $mail->Password = $this->config['mail']['smtp_password'];
+            $mail->SMTPSecure = $this->config['mail']['smtp_encryption'];
+            $mail->Port = $this->config['mail']['smtp_port'];
+            
+            // Destinataire et expéditeur
+            $mail->setFrom($this->config['mail']['from_email'], $this->config['mail']['from_name']);
+            $mail->addAddress($email);
+            
+            // Contenu de l'email
+            $mail->isHTML(true);
+            $mail->Subject = 'Abonnement renouvelé avec succès - SchoolManager';
+            
+            // URL de connexion
+            $login_url = $this->config['store']['website_url'] . '/login.php';
+            
+            $mail->Body = "
+            <html>
+            <head>
+                <style>
+                    body { font-family: Arial, sans-serif; line-height: 1.6; }
+                    .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+                    .header { background: #10B981; color: white; padding: 20px; text-align: center; }
+                    .content { padding: 20px; background: #f9fafb; }
+                    .footer { text-align: center; padding: 20px; color: #6b7280; font-size: 0.9em; }
+                    .button { display: inline-block; padding: 10px 20px; background: #10B981; color: white; text-decoration: none; border-radius: 5px; }
+                </style>
+            </head>
+            <body>
+                <div class='container'>
+                    <div class='header'>
+                        <h1>✅ Abonnement Renouvelé</h1>
+                    </div>
+                    <div class='content'>
+                        <p>Cher administrateur,</p>
+                        <p>Votre abonnement pour <strong>{$school_name}</strong> a été renouvelé avec succès.</p>
+                        <p>Votre compte est maintenant actif pour une nouvelle période d'un an.</p>
+                        <p style='text-align: center; margin-top: 30px;'>
+                            <a href='{$login_url}' class='button'>Accéder à mon espace</a>
+                        </p>
+                    </div>
+                    <div class='footer'>
+                        <p>Cet email a été envoyé automatiquement, merci de ne pas y répondre.</p>
+                        <p>&copy; " . date('Y') . " SchoolManager. Tous droits réservés.</p>
+                    </div>
+                </div>
+            </body>
+            </html>";
+
+            // Version texte
+            $mail->AltBody = "
+            Abonnement Renouvelé - SchoolManager
+
+            Cher administrateur,
+
+            Votre abonnement pour {$school_name} a été renouvelé avec succès.
+            Votre compte est maintenant actif pour une nouvelle période d'un an.
+
+            Vous pouvez vous connecter à votre espace administrateur en visitant : {$login_url}
+
+            Cet email a été envoyé automatiquement, merci de ne pas y répondre.
+            © " . date('Y') . " SchoolManager. Tous droits réservés.";
+
+            $mail->send();
+            error_log("Email de confirmation de renouvellement envoyé avec succès à {$email}");
+            return true;
+
+        } catch (Exception $e) {
+            error_log("Erreur lors de l'envoi de l'email de renouvellement : " . $mail->ErrorInfo);
             return false;
         }
     }

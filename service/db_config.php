@@ -16,20 +16,31 @@ if (file_exists('/.dockerenv') || getenv('DB_HOST') || $is_render) {
     if ($is_render) {
         // Utiliser les paramètres de connexion externes pour Render.com
         // Ces valeurs doivent être configurées dans le dashboard Render.com
-        $db_host = getenv('EXTERNAL_DATABASE_HOST') ?: 'mysql.external-service.com';
-        $db_user = getenv('EXTERNAL_DATABASE_USER') ?: 'render_user';
-        $db_password = getenv('EXTERNAL_DATABASE_PASSWORD') ?: 'render_password';
-        $db_name = getenv('EXTERNAL_DATABASE_NAME') ?: 'render_db';
+        $db_host = getenv('EXTERNAL_DATABASE_HOST');
+        $db_user = getenv('EXTERNAL_DATABASE_USER');
+        $db_password = getenv('EXTERNAL_DATABASE_PASSWORD');
+        $db_name = getenv('EXTERNAL_DATABASE_NAME');
         $db_port = getenv('EXTERNAL_DATABASE_PORT') ?: '3306';
         $db_socket = '';
         
-        error_log("Environnement Render.com détecté. Utilisation de la configuration externe.");
+        // Vérifier que les variables d'environnement sont définies
+        if (empty($db_host) || empty($db_user) || empty($db_name)) {
+            error_log("ERREUR CRITIQUE: Variables d'environnement manquantes pour la base de données sur Render.com");
+            error_log("Veuillez configurer EXTERNAL_DATABASE_HOST, EXTERNAL_DATABASE_USER, EXTERNAL_DATABASE_PASSWORD et EXTERNAL_DATABASE_NAME");
+            // Afficher un message d'erreur plus convivial
+            echo "<h1>Erreur de configuration</h1>";
+            echo "<p>L'application n'est pas correctement configurée pour Render.com.</p>";
+            echo "<p>Veuillez configurer les variables d'environnement pour la base de données dans le dashboard Render.com.</p>";
+            exit;
+        }
+        
+        error_log("Environnement Render.com détecté. Connexion à la base de données externe: $db_host");
     } else {
         // Configuration standard pour Docker ou autre environnement de production
-        $db_host = getenv('DB_HOST') ?: 'db';
-        $db_user = getenv('DB_USER') ?: 'root';
-        $db_password = getenv('DB_PASSWORD') ?: 'root_password';
-        $db_name = getenv('DB_NAME') ?: 'gestion';
+        $db_host = getenv('DB_HOST') ?: 'fdb1034.awardspace.net';
+        $db_user = getenv('DB_USER') ?: '4699098_root';
+        $db_password = getenv('DB_PASSWORD') ?: '#Alamine123';
+        $db_name = getenv('DB_NAME') ?: '4699098_root';
         $db_port = getenv('DB_PORT') ?: '3306';
         $db_socket = getenv('DB_SOCKET') ?: '';
     }

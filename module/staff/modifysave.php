@@ -7,6 +7,7 @@ $phone = trim($_POST['phone'] ?? '');
 $email = trim($_POST['email'] ?? '');
 $password = trim($_POST['password'] ?? '');
 $address = trim($_POST['address'] ?? '');
+$check = $_SESSION['staff_id'];
 
 // Validation des données
 $errors = [];

@@ -63,7 +63,7 @@ require_once '../service/db_utils.php';
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav ms-auto">
                     <li class="nav-item">
-                        <a class="nav-link" href="../login.php"><i class="fas fa-sign-in-alt"></i> Connexion</a>
+                        <a class="nav-link" href="../login.php?"><i class="fas fa-sign-in-alt"></i> Connexion</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" href="../index.php"><i class="fas fa-home"></i> Accueil</a>

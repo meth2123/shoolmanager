@@ -87,9 +87,10 @@ function db_query($sql, $params = [], $types = '') {
  * @param string $sql La requête SQL
  * @param array $params Les paramètres à lier
  * @param string $types Les types des paramètres
- * @return bool True si la requête a réussi, False sinon
+ * @param bool $return_id Si true, retourne l'ID inséré au lieu d'un booléen
+ * @return bool|int True si la requête a réussi, l'ID inséré si $return_id est true, False en cas d'erreur
  */
-function db_execute($sql, $params = [], $types = '') {
+function db_execute($sql, $params = [], $types = '', $return_id = false) {
     global $link;
     
     if (!$link) {
@@ -113,8 +114,17 @@ function db_execute($sql, $params = [], $types = '') {
     $success = $stmt->execute();
     if (!$success) {
         error_log("Erreur d'exécution de la requête : " . $stmt->error);
+        return false;
     }
     
+    // Si on demande l'ID inséré, on le retourne
+    if ($return_id && strpos(strtoupper($sql), 'INSERT') === 0) {
+        $insert_id = $link->insert_id;
+        $stmt->close();
+        return $insert_id;
+    }
+    
+    $stmt->close();
     return $success;
 }
 
@@ -180,4 +190,6 @@ try {
 } catch (Exception $e) {
     error_log("Erreur lors de la création de la table parent: " . $e->getMessage());
 }
+
+
 ?> 

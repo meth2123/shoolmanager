@@ -6,11 +6,7 @@ require_once __DIR__ . '/../../service/AuthService.php';
 include_once('main.php'); // Inclure main.php qui démarre déjà la session
 
 // Vérifier si l'utilisateur est connecté et est un administrateur
-$authService = new AuthService($link);
-if (!$authService->isLoggedIn() || $_SESSION['user_type'] !== 'admin') {
-    header('Location: /gestion/login.php');
-    exit;
-}
+
 
 // Vérifier et ajouter la colonne created_by si elle n'existe pas
 $result = $link->query("SHOW COLUMNS FROM students LIKE 'created_by'");
@@ -22,7 +18,7 @@ if ($result->num_rows === 0) {
 
 // Récupérer le nom de l'administrateur
 $stmt = $link->prepare("SELECT name FROM admin WHERE id = ?");
-$stmt->bind_param("s", $_SESSION['user_id']);
+$stmt->bind_param("s", $_SESSION['login_id']);
 $stmt->execute();
 $result = $stmt->get_result();
 $row = $result->fetch_assoc();
@@ -52,7 +48,7 @@ $link->query("SET FOREIGN_KEY_CHECKS = 1");
 
 // Traiter l'ajout d'une nouvelle notification
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
-    $notificationService = new NotificationService($link, $_SESSION['user_id'], 'admin');
+    $notificationService = new NotificationService($link, $_SESSION['login_id'], 'admin');
     
     switch ($_POST['action']) {
         case 'create':
@@ -103,25 +99,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 // Récupérer les utilisateurs pour le formulaire
 $users = [
     'teacher' => [],
-    'student' => []
+    'student' => [],
+    'parent' => []
 ];
 
 // Récupérer les enseignants créés par cet administrateur
-$stmt = $link->prepare("SELECT id, name FROM teachers WHERE created_by = ? ORDER BY name");
-$stmt->bind_param("s", $_SESSION['user_id']);
+$stmt = $link->prepare("SELECT id, name FROM teachers WHERE created_by = ? OR created_by = 'admin_default'");
+$stmt->bind_param("s", $_SESSION['login_id']);
 $stmt->execute();
 $result = $stmt->get_result();
+
 while ($row = $result->fetch_assoc()) {
     $users['teacher'][] = $row;
 }
 
 // Récupérer les élèves créés par cet administrateur
-$stmt = $link->prepare("SELECT id, name FROM students WHERE created_by = ? ORDER BY name");
-$stmt->bind_param("s", $_SESSION['user_id']);
+$stmt = $link->prepare("SELECT id, name FROM students WHERE created_by = ? OR created_by = 'admin_default'");
+$stmt->bind_param("s", $_SESSION['login_id']);
 $stmt->execute();
 $result = $stmt->get_result();
+
 while ($row = $result->fetch_assoc()) {
     $users['student'][] = $row;
+}
+
+// Récupérer les parents
+$stmt = $link->prepare("SELECT id, CONCAT(fathername, ' / ', mothername) as name FROM parents");
+$stmt->execute();
+$result = $stmt->get_result();
+
+while ($row = $result->fetch_assoc()) {
+    $users['parent'][] = $row;
 }
 
 // Pagination pour les notifications existantes
@@ -136,12 +144,14 @@ $stmt = $link->prepare("
                WHEN n.user_type = 'admin' THEN a.name
                WHEN n.user_type = 'teacher' THEN t.name
                WHEN n.user_type = 'student' THEN s.name
+               WHEN n.user_type = 'parent' THEN CONCAT(p.fathername, ' / ', p.mothername)
            END as user_name,
            a2.name as created_by_name
     FROM notifications n
     LEFT JOIN admin a ON n.user_type = 'admin' AND n.user_id = a.id
     LEFT JOIN teachers t ON n.user_type = 'teacher' AND n.user_id = t.id
     LEFT JOIN students s ON n.user_type = 'student' AND n.user_id = s.id
+    LEFT JOIN parents p ON n.user_type = 'parent' AND n.user_id = p.id
     LEFT JOIN admin a2 ON n.created_by = a2.id
     WHERE n.created_by = ? OR 
           (n.user_type = 'teacher' AND t.created_by = ?) OR 
@@ -149,7 +159,7 @@ $stmt = $link->prepare("
     ORDER BY n.created_at DESC
     LIMIT ? OFFSET ?
 ");
-$stmt->bind_param("sssii", $_SESSION['user_id'], $_SESSION['user_id'], $_SESSION['user_id'], $per_page, $offset);
+$stmt->bind_param("sssii", $_SESSION['login_id'], $_SESSION['login_id'], $_SESSION['login_id'], $per_page, $offset);
 $stmt->execute();
 $notifications = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
@@ -163,7 +173,7 @@ $stmt = $link->prepare("
           (n.user_type = 'teacher' AND t.created_by = ?) OR 
           (n.user_type = 'student' AND s.created_by = ?)
 ");
-$stmt->bind_param("sss", $_SESSION['user_id'], $_SESSION['user_id'], $_SESSION['user_id']);
+$stmt->bind_param("sss", $_SESSION['login_id'], $_SESSION['login_id'], $_SESSION['login_id']);
 $stmt->execute();
 $total_notifications = $stmt->get_result()->fetch_assoc()['count'];
 $total_pages = ceil($total_notifications / $per_page);
@@ -277,6 +287,7 @@ $page_title = "Gestion des Notifications";
                                 <option value="">Sélectionnez un type</option>
                                 <option value="teacher">Enseignants</option>
                                 <option value="student">Élèves</option>
+                                <option value="parent">Parents</option>
                             </select>
                         </div>
                         

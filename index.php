@@ -1,4 +1,11 @@
 <?php
+session_start();
+require_once __DIR__ . '/service/mysqlcon.php';
+require_once __DIR__ . '/components/SmartSubscriptionButton.php';
+require_once __DIR__ . '/components/SecureSubscriptionChecker.php';
+
+$base_url = 'http://localhost:8080';
+
 $login_code = isset($_REQUEST['login']) ? $_REQUEST['login'] : '1';
 $reset_success = isset($_REQUEST['reset']) ? $_REQUEST['reset'] : '';
 $reset_error = isset($_REQUEST['error']) ? $_REQUEST['error'] : '';
@@ -10,6 +17,10 @@ if($login_code=="false"){
     $login_message = "Veuillez vous connecter";
     $login_type = "info";
 }
+
+// Initialiser les services
+$smartButton = new SmartSubscriptionButton($link);
+$statusChecker = new SecureSubscriptionChecker($link);
 
 if(isset($_GET['error'])) {
     $error = $_GET['error'];
@@ -98,13 +109,20 @@ if(isset($_GET['error'])) {
                         <a class="nav-link" href="#pricing">Tarifs</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="documentation/index.php">Documentation</a>
+                        <a class="nav-link" href="/gestion/documentation/index.php?">Documentation</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link text-primary" href="login.php">Se connecter</a>
+                        <a class="nav-link text-primary" href="/gestion/login.php?">Se connecter</a>
                     </li>
                     <li class="nav-item ms-lg-2">
-                        <a class="btn btn-success" href="module/subscription/register.php">S'abonner</a>
+                        <?php 
+                        // Afficher le bouton intelligent d'abonnement
+                        if (isset($_SESSION['user_id'])) {
+                            echo $smartButton->renderForLoggedUser();
+                        } else {
+                            echo $smartButton->render();
+                        }
+                        ?>
                     </li>
                 </ul>
             </div>
@@ -119,12 +137,15 @@ if(isset($_GET['error'])) {
                     <h1 class="display-4 fw-bold mb-4">Gérez votre établissement scolaire en toute simplicité</h1>
                     <p class="lead mb-5">SchoolManager est une solution complète pour la gestion administrative et pédagogique de votre établissement scolaire.</p>
                     <div class="d-flex flex-column flex-sm-row justify-content-center gap-3">
-                        <a href="login.php" class="btn btn-primary btn-lg">
+                        <a href="/gestion/login.php?" class="btn btn-primary btn-lg">
                             <i class="fas fa-sign-in-alt me-2"></i>Se connecter
                         </a>
-                        <a href="module/subscription/register.php" class="btn btn-success btn-lg">
-                            <i class="fas fa-crown me-2"></i>S'abonner maintenant
-                        </a>
+                        <?php echo $smartButton->render(null, null, 'large'); ?>
+                    </div>
+                    
+                    <!-- Vérificateur sécurisé de statut d'abonnement -->
+                    <div class="mt-5">
+                        <?php echo $statusChecker->renderSecureChecker(); ?>
                     </div>
                 </div>
             </div>
@@ -230,9 +251,7 @@ if(isset($_GET['error'])) {
                                 </li>
                             </ul>
                             
-                            <a href="module/subscription/register.php" class="btn btn-success btn-lg w-100">
-                                S'abonner maintenant
-                            </a>
+                            <?php echo $smartButton->render(null, null, 'large'); ?>
                         </div>
                     </div>
                 </div>
@@ -251,15 +270,29 @@ if(isset($_GET['error'])) {
                 <div class="col-md-4 mb-4 mb-md-0">
                     <h5 class="mb-3">Liens rapides</h5>
                     <ul class="list-unstyled small">
-                        <li class="mb-2"><a href="login.php" class="text-white text-decoration-none">Se connecter</a></li>
-                        <li class="mb-2"><a href="module/subscription/register.php" class="text-white text-decoration-none">S'abonner</a></li>
-                        <li class="mb-2"><a href="documentation/index.php" class="text-white text-decoration-none">Documentation</a></li>
+                        <li class="mb-2"><a href="/gestion/login.php?" class="text-white text-decoration-none">Se connecter</a></li>
+                        <li class="mb-2">
+                            <?php 
+                            $button = $smartButton->render();
+                            // Extraire juste le lien du bouton pour le footer
+                            preg_match('/href="([^"]+)"/', $button, $matches);
+                            $url = $matches[1] ?? '/gestion/module/subscription/register.php';
+                            preg_match('/<i class="([^"]+)"/', $button, $iconMatches);
+                            $icon = $iconMatches[1] ?? 'fas fa-crown';
+                            preg_match('/>([^<]+)<\/i>([^<]+)</', $button, $textMatches);
+                            $text = trim($textMatches[2] ?? 'S\'abonner');
+                            ?>
+                            <a href="<?php echo $url; ?>" class="text-white text-decoration-none">
+                                <i class="<?php echo $icon; ?> me-1"></i><?php echo $text; ?>
+                            </a>
+                        </li>
+                        <li class="mb-2"><a href="/gestion/documentation/index.php?" class="text-white text-decoration-none">Documentation</a></li>
                     </ul>
                 </div>
                 <div class="col-md-4">
                     <h5 class="mb-3">Contact</h5>
                     <ul class="list-unstyled small">
-                        <li class="mb-2"><i class="fas fa-envelope me-2"></i>contact@schoolmanager.com</li>
+                        <li class="mb-2"><i class="fas fa-envelope me-2"></i>methndiaye43@gmail.com</li>
                         <li class="mb-2"><i class="fas fa-phone me-2"></i>+221 77 807 25 70</li>
                         <li class="mb-2"><i class="fas fa-map-marker-alt me-2"></i>Senegal, Dakar</li>
                     </ul>

@@ -5,7 +5,7 @@ include_once('../../service/mysqlcon.php');
 if ($_POST['submit']) {
     $id = $_POST['id'];
     $admin_id = $_SESSION['login_id'];
-    $cdate = date("Y-m-d");
+    $cdate = date("Y-m-d H:i:s");
 
     // Vérifier si l'entrée n'existe pas déjà
     $check_sql = "SELECT id FROM attendance WHERE date = ? AND attendedid = ?";

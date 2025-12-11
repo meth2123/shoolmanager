@@ -82,6 +82,18 @@ require_once '../service/db_utils.php';
                 </div>
             </div>
 
+            <!-- Guide Directeur -->
+            <div class="col-md-6 col-lg-3">
+                <div class="card guide-card">
+                    <div class="card-body text-center">
+                        <i class="bi bi-briefcase guide-icon"></i>
+                        <h3 class="card-title h5">Directeur</h3>
+                        <p class="card-text">Guide pour la supervision, la gestion globale et les rapports.</p>
+                        <a href="director_guide.php" class="btn btn-primary">Accéder au guide</a>
+                    </div>
+                </div>
+            </div>
+
             <!-- Guide Parent -->
             <div class="col-md-6 col-lg-3">
                 <div class="card guide-card">
@@ -154,10 +166,10 @@ require_once '../service/db_utils.php';
                         n'hésitez pas à contacter notre support.
                     </p>
                     <div class="d-flex justify-content-center gap-3">
-                        <a href="mailto:support@schoolmanager.com" class="btn btn-outline-primary">
+                        <a href="mailto:methndiaye43@gmail.com" class="btn btn-outline-primary">
                             <i class="bi bi-envelope me-2"></i>Contacter le support
                         </a>
-                        <a href="../contact.php" class="btn btn-outline-primary">
+                        <a href="../module/help_center.php" class="btn btn-outline-primary">
                             <i class="bi bi-question-circle me-2"></i>Centre d'aide
                         </a>
                     </div>

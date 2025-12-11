@@ -177,7 +177,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
                                     class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
                                 <?php
                                 $current_year = intval(date('Y'));
-                                for ($year = $current_year; $year >= $current_year - 5; $year--): ?>
+                                // Afficher les années de l'année courante jusqu'à 2060
+                                for ($year = $current_year; $year <= 2060; $year++): ?>
                                     <option value="<?php echo $year; ?>" <?php echo $current_year == $year ? 'selected' : ''; ?>>
                                         <?php echo $year; ?>
                                     </option>

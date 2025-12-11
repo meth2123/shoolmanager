@@ -182,7 +182,8 @@ function generateStudentBulletin($student_id, $class_id, $period, $output_path) 
             }
             
             $pdf->Cell(30, 7, ucfirst($grade['type']), 1, 0, 'C');
-            $pdf->Cell(30, 7, number_format($grade['value'], 2) . '/20', 1, 1, 'C');
+            $gradeValue = $grade['value'] !== null ? number_format($grade['value'], 2) : '-';
+            $pdf->Cell(30, 7, $gradeValue . '/20', 1, 1, 'C');
         }
     }
     

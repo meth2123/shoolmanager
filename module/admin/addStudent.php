@@ -28,7 +28,7 @@ if (!isset($link) || !$link) {
 }
 
 $check = $_SESSION['login_id'];
-$admin_name = $loged_user_name;
+$admin_name = $login_session; // Utilisation de $login_session défini dans main.php
 
 // Récupérer la liste des classes avec mysqli
 $classes = [];
@@ -51,6 +51,21 @@ addCreatedByColumnIfNotExists($link, 'students');
 
 $content = <<<CONTENT
 <div class="container py-4">
+    <!-- Bouton d'importation Excel -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="alert alert-info d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="fas fa-file-excel me-2"></i>
+                    <strong>Importation en masse</strong> - Téléversez un fichier Excel pour ajouter plusieurs étudiants à la fois
+                </div>
+                <a href="importStudents.php" class="btn btn-success">
+                    <i class="fas fa-upload me-2"></i>Importer depuis Excel
+                </a>
+            </div>
+        </div>
+    </div>
+
     <div class="row justify-content-center">
         <div class="col-md-10 col-lg-8">
             <div class="card shadow-sm">
@@ -337,7 +352,9 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['studentId'])){
         $stuId = trim($_POST['studentId']);
         $stuName = trim($_POST['studentName']);
         $plainPassword = $_POST['studentPassword'];
-        $stuPassword = password_hash($plainPassword, PASSWORD_DEFAULT); // Hasher le mot de passe
+        // Hasher le mot de passe pour le stockage sécurisé
+        $hashedPassword = password_hash($plainPassword, PASSWORD_DEFAULT);
+        error_log("Mot de passe hashé généré pour l'étudiant $stuId");
         $stuPhone = trim($_POST['studentPhone']);
         $stuEmail = filter_var(trim($_POST['studentEmail']), FILTER_VALIDATE_EMAIL);
     $stugender = $_POST['gender'];
@@ -347,6 +364,8 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['studentId'])){
         $stuParentId = trim($_POST['studentParentId']);
         $stuClassId = trim($_POST['studentClassId']);
         $admin_id = $_SESSION['login_id'];
+
+        error_log("Mot de passe hashé généré pour l'étudiant $stuId");
 
         error_log("Données reçues:");
         error_log("ID: " . $stuId);
@@ -423,20 +442,40 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['studentId'])){
         $link->begin_transaction();
 
         try {
-            // Insertion dans la table users
-            $sql = "INSERT INTO users (userid, password, usertype) VALUES (?, ?, 'student')";
-            $stmt = $link->prepare($sql);
-            if (!$stmt) {
-                error_log("ERREUR préparation requête users: " . $link->error);
-                throw new Exception("Erreur lors de la préparation de l'insertion utilisateur");
+            // Insertion dans la table users avec un préfixe pour identifier clairement les élèves
+            // Vérifier si l'ID étudiant existe déjà dans la table users
+            $check_user_sql = "SELECT userid FROM users WHERE userid = ?";
+            $check_user_stmt = $link->prepare($check_user_sql);
+            if (!$check_user_stmt) {
+                error_log("ERREUR préparation requête vérification users: " . $link->error);
+                throw new Exception("Erreur lors de la vérification de l'utilisateur");
             }
+            
+            $check_user_stmt->bind_param("s", $stuId);
+            $check_user_stmt->execute();
+            $check_user_result = $check_user_stmt->get_result();
+            
+            if ($check_user_result->num_rows > 0) {
+                error_log("ATTENTION: L'ID utilisateur $stuId existe déjà dans la table users");
+                // On continue car c'est peut-être une mise à jour
+            } else {
+                // Insertion dans la table users - IMPORTANT: stocker le mot de passe en clair pour l'authentification
+                // Cela est nécessaire car le système d'authentification vérifie le mot de passe en clair
+                $sql = "INSERT INTO users (userid, password, usertype) VALUES (?, ?, 'student')";
+                $stmt = $link->prepare($sql);
+                if (!$stmt) {
+                    error_log("ERREUR préparation requête users: " . $link->error);
+                    throw new Exception("Erreur lors de la préparation de l'insertion utilisateur");
+                }
 
-            $stmt->bind_param("ss", $stuId, $stuPassword);
-            if (!$stmt->execute()) {
-                error_log("ERREUR insertion users: " . $stmt->error);
-                throw new Exception("Erreur lors de l'insertion dans la table users");
+                // Utiliser le mot de passe en clair pour la table users
+                $stmt->bind_param("ss", $stuId, $plainPassword);
+                if (!$stmt->execute()) {
+                    error_log("ERREUR insertion users: " . $stmt->error . " pour l'ID: " . $stuId);
+                    throw new Exception("Erreur lors de l'insertion dans la table users. Vérifiez que l'ID étudiant est unique et respecte le format attendu.");
+                }
+                error_log("Insertion dans users réussie pour l'ID: " . $stuId);
             }
-            error_log("Insertion dans users réussie");
 
             // Insertion dans la table students
             $sql = "INSERT INTO students (id, name, password, phone, email, sex, dob, addmissiondate, address, parentid, classid, created_by) 
@@ -448,7 +487,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['studentId'])){
             }
 
             $stmt->bind_param("ssssssssssss", 
-                $stuId, $stuName, $stuPassword, $stuPhone, $stuEmail, 
+                $stuId, $stuName, $hashedPassword, $stuPhone, $stuEmail, 
                 $stugender, $stuDOB, $stuAddmissionDate, $stuAddress, 
                 $stuParentId, $stuClassId, $admin_id
             );

@@ -4,7 +4,7 @@ include_once('includes/admin_actions.php');
 include_once('includes/admin_utils.php');
 
 $check = $_SESSION['login_id'];
-$admin_name = $loged_user_name;
+$admin_name = $login_session; // Utilisation de la variable définie dans main.php
 
 // Message de statut
 $status_message = '';
@@ -60,8 +60,8 @@ if(isset($_POST['submit'])){
             'admin_name' => $admin_name
         ]);
         
-        $log_sql = "INSERT INTO admin_actions (admin_id, action_type, record_id, details, created_at) 
-                    VALUES (?, 'CREATE', ?, ?, NOW())";
+        $log_sql = "INSERT INTO admin_actions (admin_id, action_type, affected_table, affected_id, action_details, action_date) 
+                    VALUES (?, 'CREATE', 'class', ?, ?, NOW())";
         $log_stmt = $link->prepare($log_sql);
         $log_stmt->bind_param("sss", $admin_id, $classId, $details);
         $log_stmt->execute();
@@ -77,6 +77,22 @@ if(isset($_POST['submit'])){
 
 // Construction du contenu HTML par parties pour éviter les problèmes d'encodage
 $content = '<div class="container py-4">';
+
+// Bouton d'importation Excel
+$content .= '<div class="row mb-4">';
+$content .= '<div class="col-12">';
+$content .= '<div class="alert alert-info d-flex justify-content-between align-items-center">';
+$content .= '<div>';
+$content .= '<i class="fas fa-file-excel me-2"></i>';
+$content .= '<strong>Importation en masse</strong> - Téléversez un fichier Excel pour ajouter plusieurs classes à la fois';
+$content .= '</div>';
+$content .= '<a href="importClasses.php" class="btn btn-success">';
+$content .= '<i class="fas fa-upload me-2"></i>Importer depuis Excel';
+$content .= '</a>';
+$content .= '</div>';
+$content .= '</div>';
+$content .= '</div>';
+
 $content .= '<div class="row justify-content-center">';
 $content .= '<div class="col-md-8">';
 

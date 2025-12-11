@@ -1,6 +1,8 @@
 <?php
 include_once('main.php');
 include_once('../../service/db_utils.php');
+include_once('../../service/NotificationService.php');
+include_once('../../db/config.php');
 
 // Récupération des informations du parent
 $parent_info = db_fetch_row(
@@ -13,6 +15,11 @@ if (!$parent_info) {
     header("Location: ../../?error=parent_not_found");
     exit();
 }
+
+// Initialiser le service de notifications
+$user_type = 'parent'; // Forcer le type à parent pour la compatibilité
+$notificationService = new NotificationService($link, $check, $user_type);
+$unread_count = $notificationService->countUnread();
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -33,6 +40,14 @@ if (!$parent_info) {
                     <h1 class="ml-4 text-xl font-semibold text-gray-800">Système de Gestion Scolaire</h1>
                 </div>
                 <div class="flex items-center space-x-4">
+                    <a href="notifications.php" class="relative text-gray-600 hover:text-blue-500">
+                        <i class="fas fa-bell text-xl"></i>
+                        <?php if ($unread_count > 0): ?>
+                        <span class="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+                            <?php echo $unread_count > 9 ? '9+' : $unread_count; ?>
+                        </span>
+                        <?php endif; ?>
+                    </a>
                     <span class="text-gray-600">Bonjour, <?php echo htmlspecialchars($parent_info['fathername']); ?></span>
                     <a href="logout.php" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out">
                         <i class="fas fa-sign-out-alt mr-2"></i>Déconnexion
@@ -63,6 +78,12 @@ if (!$parent_info) {
             <a href="childreport.php" class="bg-teal-500 hover:bg-teal-600 text-white px-6 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out">
                 <i class="fas fa-file-alt mr-2"></i>Bulletins
             </a>
+            <a href="notifications.php" class="bg-amber-500 hover:bg-amber-600 text-white px-6 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out">
+                <i class="fas fa-bell mr-2"></i>Notifications
+                <?php if ($unread_count > 0): ?>
+                <span class="ml-1 bg-red-500 text-white text-xs rounded-full px-2 py-1"><?php echo $unread_count > 9 ? '9+' : $unread_count; ?></span>
+                <?php endif; ?>
+            </a>
         </div>
     </div>
 
@@ -86,7 +107,7 @@ if (!$parent_info) {
                         </thead>
                         <tbody class="bg-white divide-y divide-gray-200">
                             <tr class="hover:bg-gray-50">
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900"><?php echo htmlspecialchars($parent_info['id']); ?></td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900"><?php echo htmlspecialchars($_SESSION['parent_id']); ?></td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900"><?php echo htmlspecialchars($parent_info['fathername']); ?></td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900"><?php echo htmlspecialchars($parent_info['mothername']); ?></td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900"><?php echo htmlspecialchars($parent_info['fatherphone']); ?></td>

@@ -82,7 +82,7 @@ $content = '
                             <div class="d-flex align-items-center">
                                 <i class="fas fa-money-bill-wave text-muted me-2"></i>
                                 <span class="text-muted small">Salaire:</span>
-                                <span class="ms-2 fw-semibold">' . htmlspecialchars($row['salary'] ?? 'N/A') . ' €</span>
+                                <span class="ms-2 fw-semibold">' . htmlspecialchars($row['salary'] ?? 'N/A') . ' FCFA</span>
                             </div>
                         </div>
                         <div class="d-flex gap-2 justify-content-end">
@@ -110,7 +110,7 @@ $content = '
                         <td>' . htmlspecialchars($row['phone']) . '</td>
                         <td>' . $gender_badge . '</td>
                         <td>' . htmlspecialchars($row['hiredate'] ?? 'N/A') . '</td>
-                        <td>' . htmlspecialchars($row['salary'] ?? 'N/A') . ' €</td>
+                        <td>' . htmlspecialchars($row['salary'] ?? 'N/A') . ' FCFA</td>
                         <td>
                             <div class="btn-group btn-group-sm" role="group">
                                 <a href="updateTeacher.php?id=' . htmlspecialchars($row['id']) . '" 

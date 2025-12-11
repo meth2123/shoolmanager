@@ -137,6 +137,21 @@ if ($selected_class) {
 
 $content = '
 <div class="container py-4">
+    <!-- Bouton d\'importation Excel -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="alert alert-info d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="fas fa-file-excel me-2"></i>
+                    <strong>Importation en masse</strong> - Téléversez un fichier Excel pour assigner plusieurs étudiants à la fois
+                </div>
+                <a href="importAssignments.php" class="btn btn-success">
+                    <i class="fas fa-upload me-2"></i>Importer depuis Excel
+                </a>
+            </div>
+        </div>
+    </div>
+
     <div class="row">
         <div class="col-12">
             <div class="d-flex justify-content-between align-items-center mb-4">
@@ -152,7 +167,6 @@ $content = '
                     <h2 class="h5 mb-3">Sélectionner une classe</h2>
                     <form method="GET">
                         <div class="row">
-                            <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="class-select" class="form-label">Classe</label>
                                     <select id="class-select" name="class" onchange="this.form.submit()" class="form-select">
@@ -208,6 +222,7 @@ if ($selected_class && !empty($students)) {
 
                 <div class="mb-3">
                     <label class="form-label">Élèves</label>
+                    <button type="button" class="btn btn-sm btn-secondary mb-2" id="select-all-students-btn">Sélectionner tout</button>
                     <div class="border rounded p-3" style="max-height: 300px; overflow-y: auto;">
                         <div class="row">';
                         foreach ($students as $student) {
@@ -262,21 +277,25 @@ if ($selected_class && !empty($students)) {
                         </tr>';
     } else {
         foreach ($current_assignments as $assignment) {
-            $student_name = db_fetch_row(
+            $student_result = db_fetch_row(
                 "SELECT name FROM students WHERE id = ? AND created_by = ?",
                 [$assignment['student_id'], $admin_id],
                 'ss'
-            )['name'];
-            $teacher_name = db_fetch_row(
+            );
+            $student_name = $student_result ? $student_result['name'] : 'Non défini';
+            $teacher_result = db_fetch_row(
                 "SELECT name FROM teachers WHERE id = ? AND created_by = ?",
                 [$assignment['teacher_id'], $admin_id],
                 'ss'
-            )['name'];
-            $course_name = db_fetch_row(
+            );
+            $teacher_name = $teacher_result ? $teacher_result['name'] : 'Non défini';
+            
+            $course_result = db_fetch_row(
                 "SELECT name FROM course WHERE id = ? AND created_by = ?",
                 [$assignment['course_id'], $admin_id],
                 'ss'
-            )['name'];
+            );
+            $course_name = $course_result ? $course_result['name'] : 'Non défini';
 
             $content .= '
                         <tr>
@@ -299,6 +318,23 @@ $content .= '
         </div>
     </div>
 </div>';
+
+// Ajout du script JS pour le bouton Sélectionner tout
+$content .= '
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const selectAllBtn = document.getElementById("select-all-students-btn");
+    if (selectAllBtn) {
+        let allSelected = false;
+        selectAllBtn.addEventListener("click", function() {
+            const checkboxes = document.querySelectorAll("input[name=\'student_ids[]\']");
+            allSelected = !allSelected;
+            checkboxes.forEach(cb => cb.checked = allSelected);
+            selectAllBtn.textContent = allSelected ? "Tout désélectionner" : "Sélectionner tout";
+        });
+    }
+});
+</script>';
 
 include('templates/layout.php');
 ?>

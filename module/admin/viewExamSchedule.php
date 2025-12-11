@@ -128,11 +128,11 @@ $current_month = "Tous les examens"; // Modifié pour refléter qu'on affiche to
                                     </td>
                                     <td>
                                         <i class="fas fa-book me-2 text-primary"></i>
-                                        <?php echo htmlspecialchars($row['course_name']); ?>
+                                        <?php echo htmlspecialchars($row['course_name'] ?? ''); ?>
                                     </td>
                                     <td>
                                         <i class="fas fa-chalkboard-teacher me-2 text-muted"></i>
-                                        <?php echo htmlspecialchars($row['teacher_name']); ?>
+                                        <?php echo htmlspecialchars($row['teacher_name'] ?? ''); ?>
                                     </td>
                                     <td class="text-center">
                                         <div class="btn-group btn-group-sm">

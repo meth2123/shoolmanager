@@ -3,13 +3,13 @@ include_once('main.php');
 include_once('../../service/db_utils.php');
 
 // Vérification de la session
-if (!isset($_SESSION['login_id'])) {
+if (!isset($_SESSION['teacher_id'])) {
     header("Location: ../../index.php");
     exit();
 }
 
 // Définir la variable check pour le template layout.php
-$check = $_SESSION['login_id'];
+$check = $_SESSION['teacher_id'];
 
 // Récupération des informations de l'enseignant
 $teacher = db_fetch_row(

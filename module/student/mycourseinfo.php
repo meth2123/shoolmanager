@@ -1,6 +1,7 @@
 <?php  
 include_once('main.php');
  $em = $_REQUEST['id'];
+ $check = $_SESSION['student_id'];
 
 
 $courseinfo = "SELECT * FROM grade WHERE courseid='$em' and studentid='$check'";

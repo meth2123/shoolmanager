@@ -3,7 +3,7 @@ include_once('main.php');
 include_once('../../service/db_utils.php');
 
 // Vérification de la session
-if (!isset($_SESSION['login_id'])) {
+if (!isset($_SESSION['teacher_id'])) {
     header("Location: ../../index.php");
     exit();
 }
@@ -15,7 +15,7 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-$teacher_id = $_SESSION['login_id'];
+$teacher_id = $_SESSION['teacher_id'];
 $student_id = $_GET['student'] ?? '';
 $class_id = $_GET['class'] ?? '';
 

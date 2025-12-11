@@ -78,7 +78,7 @@ if (!$stinfo) {
                         <div class="grid grid-cols-1 gap-4">
                             <div class="bg-gray-50 p-4 rounded-lg">
                                 <p class="text-sm text-gray-500">ID Personnel</p>
-                                <p class="font-medium"><?php echo htmlspecialchars($stinfo['id']); ?></p>
+                                <p class="font-medium"><?php echo htmlspecialchars($_SESSION['staff_id']); ?></p>
                             </div>
                             <div class="bg-gray-50 p-4 rounded-lg">
                                 <p class="text-sm text-gray-500">Nom</p>
@@ -116,7 +116,7 @@ if (!$stinfo) {
                     </div>
                     <div class="bg-gray-50 p-4 rounded-lg">
                         <p class="text-sm text-gray-500">Salaire mensuel</p>
-                        <p class="font-medium"><?php echo htmlspecialchars(number_format(round($stinfo['salary']/12, 2), 2, ',', ' ')); ?> €</p>
+                        <p class="font-medium"><?php echo htmlspecialchars(number_format(round($stinfo['salary']/12, 2), 2, ',', ' ')); ?> FCFA</p>
                     </div>
                 </div>
             </div>

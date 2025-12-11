@@ -5,7 +5,7 @@ include_once('../../service/db_utils.php');
 // Récupération des informations du parent
 $parent_info = db_fetch_row(
     "SELECT * FROM parents WHERE id = ?",
-    [$check],
+    [$_SESSION['parent_id']],
     's'
 );
 

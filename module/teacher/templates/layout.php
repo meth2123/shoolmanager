@@ -1,10 +1,16 @@
 <?php
-// Récupérer les informations de l'enseignant
+// Sécurise la récupération de l'id enseignant depuis la session
+if (!isset($_SESSION['teacher_id']) || empty($_SESSION['teacher_id'])) {
+    header("Location: ../../?error=teacher_not_found");
+    exit();
+}
+$check = $_SESSION['teacher_id'];
 $teacher_info = db_fetch_row(
     "SELECT * FROM teachers WHERE id = ?",
     [$check],
     's'
 );
+
 
 if (!$teacher_info) {
     header("Location: ../../?error=teacher_not_found");
@@ -179,6 +185,9 @@ $notificationBell = new NotificationBell($link, $check, 'teacher');
                         </a>
                         <a href="exam.php" class="list-group-item list-group-item-action <?php echo (basename($_SERVER['PHP_SELF']) === 'exam.php' || basename($_SERVER['PHP_SELF']) === 'view_exam.php') ? 'active' : ''; ?>">
                             <i class="fas fa-clock me-2"></i>Examens
+                        </a>
+                        <a href="documents.php" class="list-group-item list-group-item-action <?php echo basename($_SERVER['PHP_SELF']) === 'documents.php' ? 'active' : ''; ?>">
+                            <i class="fas fa-file-alt me-2"></i>Documents
                         </a>
                         <a href="salary.php" class="list-group-item list-group-item-action <?php echo basename($_SERVER['PHP_SELF']) === 'salary.php' ? 'active' : ''; ?>">
                             <i class="fas fa-money-bill-wave me-2"></i>Salaire

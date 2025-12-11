@@ -3,13 +3,13 @@ include_once('main.php');
 include_once('../../service/db_utils.php');
 
 // Vérification de la session
-if (!isset($_SESSION['login_id'])) {
+if (!isset($_SESSION['teacher_id'])) {
     header("Location: ../../index.php");
     exit();
 }
 
 // Définir la variable check pour le template layout.php
-$check = $_SESSION['login_id'];
+$check = $_SESSION['teacher_id'];
 
 // Récupération des informations de l'enseignant
 $teacher = db_fetch_row(
@@ -28,7 +28,8 @@ if (!$teacher) {
 }
 
 // Récupérer les cours enseignés par cet enseignant
-$courses = db_fetch_all(
+// 1. Récupérer les cours assignés directement via course.teacherid
+$direct_courses = db_fetch_all(
     "SELECT c.name as course_name, cl.name as class_name 
      FROM course c 
      JOIN class cl ON c.classid = cl.id 
@@ -37,6 +38,37 @@ $courses = db_fetch_all(
     [$check],
     's'
 );
+
+// 2. Récupérer les cours assignés via student_teacher_course
+$stc_courses = db_fetch_all(
+    "SELECT DISTINCT c.name as course_name, cl.name as class_name 
+     FROM student_teacher_course stc 
+     JOIN course c ON stc.course_id = c.id 
+     JOIN class cl ON stc.class_id = cl.id 
+     WHERE stc.teacher_id = ? 
+     ORDER BY cl.name, c.name",
+    [$check],
+    's'
+);
+
+// Fusionner les deux résultats et éliminer les doublons
+$courses = array_merge($direct_courses, $stc_courses);
+
+// Créer un tableau temporaire pour stocker les cours uniques
+$unique_courses = [];
+$unique_keys = [];
+
+// Parcourir tous les cours et ne garder que les combinaisons uniques de cours et classe
+foreach ($courses as $course) {
+    $key = $course['course_name'] . '_' . $course['class_name'];
+    if (!in_array($key, $unique_keys)) {
+        $unique_keys[] = $key;
+        $unique_courses[] = $course;
+    }
+}
+
+// Remplacer le tableau original par le tableau sans doublons
+$courses = $unique_courses;
 
 // Préparation du contenu pour le template
 $content = '<div class="row">

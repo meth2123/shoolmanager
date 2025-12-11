@@ -103,8 +103,8 @@ if (!$children) {
                                     <?php echo htmlspecialchars($child['name']); ?>
                                 </h3>
                                 <span class="px-3 py-1 text-sm font-medium rounded-full 
-                                    <?php echo $child['sex'] === 'M' ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'; ?>">
-                                    <?php echo $child['sex'] === 'M' ? 'Garçon' : 'Fille'; ?>
+                                    <?php echo (strtoupper($child['sex']) === 'M' || strtoupper($child['sex']) === 'MALE' || strtoupper($child['sex']) === 'MASCULIN' || strtoupper($child['sex']) === 'H' || strtoupper($child['sex']) === 'HOMME' || $child['sex'] === '1') ? 'bg-blue-100 text-blue-800' : 'bg-pink-100 text-pink-800'; ?>">
+                                    <?php echo (strtoupper($child['sex']) === 'M' || strtoupper($child['sex']) === 'MALE' || strtoupper($child['sex']) === 'MASCULIN' || strtoupper($child['sex']) === 'H' || strtoupper($child['sex']) === 'HOMME' || $child['sex'] === '1') ? 'Garçon' : 'Fille'; ?>
                                 </span>
                             </div>
                             

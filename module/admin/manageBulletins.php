@@ -20,7 +20,7 @@ $current_year = date('Y');
 $school_year = (date('n') >= 9) ? $current_year . '-' . ($current_year + 1) : ($current_year - 1) . '-' . $current_year;
 
 // Construction de la requête de base pour les bulletins
-$query = "WITH student_grades AS (
+$query = "WITH all_student_grades AS (
     SELECT 
         s.id as student_id,
         s.name as student_name,
@@ -33,7 +33,9 @@ $query = "WITH student_grades AS (
         stc.grade,
         stc.coefficient as grade_coefficient,
         stc.semester,
-        t.name as teacher_name
+        t.name as teacher_name,
+        -- Ajouter un indicateur si la note existe
+        CASE WHEN stc.grade IS NOT NULL AND stc.grade > 0 THEN 1 ELSE 0 END as has_grade
     FROM class c
     JOIN students s ON CAST(s.classid AS CHAR) = CAST(c.id AS CHAR)
     JOIN student_teacher_course stc ON CAST(stc.student_id AS CHAR) = CAST(s.id AS CHAR)
@@ -43,6 +45,35 @@ $query = "WITH student_grades AS (
     WHERE c.created_by = ?
     AND stc.semester = ?
     " . ($selected_class ? "AND c.id = ?" : "") . "
+),
+-- Filtrer les doublons d'examens en gardant ceux qui ont des notes
+filtered_grades AS (
+    SELECT * FROM (
+        SELECT 
+            *,
+            ROW_NUMBER() OVER (
+                PARTITION BY student_id, course_name, grade_type, grade_number
+                ORDER BY has_grade DESC
+            ) as row_num
+        FROM all_student_grades
+    ) ranked_grades
+    WHERE row_num = 1 AND (grade IS NOT NULL AND grade > 0)
+),
+student_grades AS (
+    SELECT 
+        student_id,
+        student_name,
+        class_id,
+        class_name,
+        course_name,
+        course_coefficient,
+        grade_type,
+        grade_number,
+        grade,
+        grade_coefficient,
+        semester,
+        teacher_name
+    FROM filtered_grades
 ),
 grade_calculations AS (
     SELECT 
@@ -200,8 +231,8 @@ if (empty($bulletins)) {
             <td>' . htmlspecialchars($bulletin['class_name']) . '</td>
             <td>' . htmlspecialchars($bulletin['student_name']) . '</td>
             <td>
-                <div class="' . ($bulletin['general_average'] >= 10 ? 'text-success' : 'text-danger') . ' fw-bold">
-                    ' . number_format($bulletin['general_average'], 2) . '/20
+                <div class="' . (($bulletin['general_average'] ?? 0) >= 10 ? 'text-success' : 'text-danger') . ' fw-bold">
+                    ' . number_format($bulletin['general_average'] ?? 0, 2) . '/20
                 </div>
                 <div class="small text-muted">' . $mention . '</div>
             </td>
@@ -212,7 +243,7 @@ if (empty($bulletins)) {
                         class="btn btn-sm btn-link p-0 ms-2"
                         data-bs-toggle="modal" 
                         data-bs-target="#gradeDetailsModal" 
-                        onclick="showGradeDetails(\'' . htmlspecialchars(addslashes($bulletin['course_details'])) . '\')">
+                        onclick="showGradeDetails(\'' . htmlspecialchars(addslashes($bulletin['course_details'] ?? '')) . '\')">
                     Voir détails
                 </button>
             </td>

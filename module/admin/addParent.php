@@ -194,6 +194,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit'])) {
 
     <!-- Main Content -->
     <div class="container mx-auto px-4 py-8">
+        <!-- Bouton d'importation Excel -->
+        <div class="max-w-2xl mx-auto mb-6">
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center justify-between">
+                <div class="flex items-center">
+                    <i class="fas fa-file-excel text-green-600 text-2xl mr-3"></i>
+                    <div>
+                        <h3 class="font-semibold text-gray-800">Importation en masse</h3>
+                        <p class="text-sm text-gray-600">Téléversez un fichier Excel pour ajouter plusieurs parents à la fois</p>
+                    </div>
+                </div>
+                <a href="importParents.php" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg transition duration-200">
+                    <i class="fas fa-upload mr-2"></i>Importer depuis Excel
+                </a>
+            </div>
+        </div>
+
         <div class="max-w-2xl mx-auto">
             <div class="bg-white rounded-lg shadow-md p-6">
                 <h2 class="text-2xl font-semibold text-gray-800 mb-6">

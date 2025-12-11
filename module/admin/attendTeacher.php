@@ -12,7 +12,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 1) {
     if (isset($_POST['id']) && isset($_POST['status'])) {
         $id = $_POST['id'];
         $admin_id = $_SESSION['login_id'];
-        $cdate = date("Y-m-d");
+        $cdate = date("Y-m-d H:i:s");
         $status = $_POST['status']; // "present" ou "absent"
 
         // Vérifier si l'entrée n'existe pas déjà dans l'une des tables
@@ -103,7 +103,7 @@ if (isset($_POST['ajax']) && $_POST['ajax'] == 1) {
 if (isset($_POST['submit'])) {
     $id = $_POST['id'];
     $admin_id = $_SESSION['login_id'];
-    $cdate = date("Y-m-d");
+    $cdate = date("Y-m-d H:i:s");
     $status = $_POST['submit']; // "present" ou "absent"
 
     // Vérifier si l'entrée n'existe pas déjà dans l'une des tables

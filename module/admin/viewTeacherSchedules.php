@@ -39,10 +39,10 @@ if ($teacher_id && $has_teachers) {
                 ts.end_time,
                 CONCAT(ts.start_time, ' - ', ts.end_time) as time_slot
             FROM class_schedule cs
-            JOIN class c ON cs.class_id = c.id COLLATE utf8mb4_0900_ai_ci
-            JOIN course s ON cs.subject_id = s.id COLLATE utf8mb4_0900_ai_ci
+            JOIN class c ON cs.class_id = c.id
+            JOIN course s ON cs.subject_id = s.id
             JOIN time_slots ts ON cs.slot_id = ts.slot_id
-            WHERE cs.teacher_id = ? COLLATE utf8mb4_0900_ai_ci AND cs.created_by = ? COLLATE utf8mb4_0900_ai_ci
+            WHERE cs.teacher_id = ? AND cs.created_by = ?
             ORDER BY FIELD(cs.day_of_week, 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'), ts.start_time
         ";
         $stmt = $link->prepare($schedules_query);

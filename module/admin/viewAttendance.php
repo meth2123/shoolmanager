@@ -50,14 +50,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['justify'])) {
         $check_query = "SELECT id FROM attendance WHERE CAST(attendedid AS CHAR) = CAST(? AS CHAR) AND DATE(date) = ? AND TIME(date) = ?";
         $existing = db_fetch_row($check_query, [$student_id, $date, $course_time], 'sss');
         
+        // Obtenir l'heure actuelle au format HH:MM:SS
+        $current_time = date('H:i:s');
+        
         if ($existing) {
-            // Mettre à jour l'entrée existante
+            // Mettre à jour l'entrée existante avec l'heure actuelle
             $update_query = "UPDATE attendance SET date = CONCAT(?, ' ', ?) WHERE CAST(id AS CHAR) = CAST(? AS CHAR)";
-            db_execute($update_query, [$date, $course_time, $existing['id']], 'sss');
+            db_execute($update_query, [$date, $current_time, $existing['id']], 'sss');
         } else {
-            // Créer une nouvelle entrée
+            // Créer une nouvelle entrée avec l'heure actuelle
             $insert_query = "INSERT INTO attendance (date, attendedid) VALUES (CONCAT(?, ' ', ?), ?)";
-            db_execute($insert_query, [$date, $course_time, $student_id], 'sss');
+            db_execute($insert_query, [$date, $current_time, $student_id], 'sss');
         }
         
         // Rediriger pour éviter la soumission multiple

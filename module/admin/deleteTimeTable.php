@@ -22,7 +22,7 @@ if(!$schedule_id) {
 $admin_id = $_SESSION['login_id'];
 $stmt = $link->prepare("
     SELECT id, teacher_id FROM class_schedule 
-    WHERE id = ? AND created_by = ? COLLATE utf8mb4_0900_ai_ci
+    WHERE id = ? AND CONVERT(created_by USING utf8mb4) = CONVERT(? USING utf8mb4)
 ");
 $stmt->bind_param("is", $schedule_id, $admin_id);
 $stmt->execute();
@@ -36,7 +36,7 @@ if(!$schedule) {
 }
 
 // Supprimer l'emploi du temps
-$stmt = $link->prepare("DELETE FROM class_schedule WHERE id = ? AND created_by = ? COLLATE utf8mb4_0900_ai_ci");
+$stmt = $link->prepare("DELETE FROM class_schedule WHERE id = ? AND CONVERT(created_by USING utf8mb4) = CONVERT(? USING utf8mb4)");
 $stmt->bind_param("is", $schedule_id, $admin_id);
 
 if($stmt->execute()) {

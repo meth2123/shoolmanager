@@ -14,6 +14,7 @@ if(!empty($_POST['submit'])){
     $examDate = $_POST['examDate'];
     $examTime = $_POST['examTime'];
     $courseId = $_POST['courseId'];
+    $classId = $_POST['classId']; // Ajout de la classe
     $created_by = $_SESSION['login_id']; // Ajout du created_by
 
     // Vérification que le cours existe et appartient à l'admin
@@ -26,8 +27,8 @@ if(!empty($_POST['submit'])){
         $error_message = "Le cours spécifié n'existe pas ou ne vous appartient pas.";
     } else {
         // Insertion avec requête préparée
-        $stmt = $link->prepare("INSERT INTO examschedule (id, examdate, time, courseid, created_by) VALUES (?, ?, ?, ?, ?)");
-        $stmt->bind_param("sssss", $id, $examDate, $examTime, $courseId, $created_by);
+        $stmt = $link->prepare("INSERT INTO examschedule (id, examdate, time, courseid, classid, created_by) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("ssssss", $id, $examDate, $examTime, $courseId, $classId, $created_by);
         
         if($stmt->execute()) {
             $success_message = "Planning d'examen créé avec succès !";
@@ -44,8 +45,15 @@ $stmt->bind_param("s", $admin_id);
 $stmt->execute();
 $courses_result = $stmt->get_result();
 
-// Vérifier s'il y a des cours disponibles
+// Récupération des classes pour le select (uniquement celles créées par l'admin connecté)
+$stmt = $link->prepare("SELECT id, name FROM class WHERE created_by = ? ORDER BY name");
+$stmt->bind_param("s", $admin_id);
+$stmt->execute();
+$classes_result = $stmt->get_result();
+
+// Vérifier s'il y a des cours et des classes disponibles
 $has_courses = $courses_result->num_rows > 0;
+$has_classes = $classes_result->num_rows > 0;
 ?>
 
 <div class="container py-4">
@@ -134,6 +142,32 @@ $has_courses = $courses_result->num_rows > 0;
                     </select>
                     <?php if(!$has_courses): ?>
                     <div class="form-text text-muted">Vous devez d'abord créer un cours avant de pouvoir planifier un examen.</div>
+                    <?php endif; ?>
+                </div>
+                
+                <!-- Classe -->
+                <div class="mb-3">
+                    <label for="classId" class="form-label">Classe</label>
+                    <select name="classId" id="classId" required
+                        class="form-select"
+                        <?php echo !$has_classes ? 'disabled' : ''; ?>>
+                        <option value="">Sélectionnez une classe</option>
+                        <?php 
+                        // Réinitialiser le pointeur de résultat pour les classes
+                        if($has_classes) {
+                            $classes_result->data_seek(0);
+                            while($class = $classes_result->fetch_assoc()): 
+                        ?>
+                        <option value="<?php echo htmlspecialchars($class['id']); ?>">
+                            <?php echo htmlspecialchars($class['name']); ?>
+                        </option>
+                        <?php 
+                            endwhile;
+                        }
+                        ?>
+                    </select>
+                    <?php if(!$has_classes): ?>
+                    <div class="form-text text-muted">Vous devez d'abord créer une classe avant de pouvoir planifier un examen.</div>
                     <?php endif; ?>
                 </div>
             </div>

@@ -3,13 +3,13 @@ include_once('main.php');
 include_once('../../service/db_utils.php');
 
 // Vérification de la session
-if (!isset($_SESSION['login_id'])) {
+if (!isset($_SESSION['teacher_id'])) {
     header('Content-Type: application/json');
     echo json_encode(['error' => 'Non autorisé']);
     exit();
 }
 
-$teacher_id = $_SESSION['login_id'];
+$teacher_id = $_SESSION['teacher_id'];
 $course_id = $_GET['course_id'] ?? '';
 
 if (!$course_id) {

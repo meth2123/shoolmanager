@@ -40,26 +40,71 @@ if (!$student_info) {
     exit();
 }
 
-// Récupération des notes de l'étudiant
-$grades_query = "
-    SELECT DISTINCT
-        c.name as course_name,
-        c.coefficient as course_coefficient,
-        stc.grade_type,
-        stc.grade_number,
-        stc.grade,
-        stc.semester,
-        t.name as teacher_name,
-        DATE_FORMAT(stc.created_at, '%d/%m/%Y') as grade_date
-    FROM student_teacher_course stc
-    JOIN course c ON stc.course_id = c.id
-    JOIN teachers t ON stc.teacher_id = t.id
-    WHERE stc.student_id = ?
-    AND stc.class_id = ?
-    AND stc.grade IS NOT NULL
-    ORDER BY c.name, stc.semester, stc.grade_type, stc.grade_number, stc.created_at DESC";
+// Récupérer le semestre sélectionné depuis l'URL ou utiliser 0 (tous) par défaut
+$selected_semester = isset($_GET['semester']) ? intval($_GET['semester']) : 0;
 
-$grades = db_fetch_all($grades_query, [$check, $student_info['classid']], 'ss');
+// Vérifier si la table des coefficients spécifiques aux classes existe
+$check_table = db_fetch_row(
+    "SHOW TABLES LIKE 'class_course_coefficients'"
+);
+
+// Récupération des notes de l'étudiant
+if ($check_table) {
+    // Utiliser les coefficients spécifiques à la classe si disponibles
+    $grades_query = "
+        SELECT DISTINCT
+            c.name as course_name,
+            COALESCE(ccc.coefficient, c.coefficient, 1) as course_coefficient,
+            stc.grade_type,
+            stc.grade_number,
+            stc.grade,
+            stc.semester,
+            t.name as teacher_name,
+            DATE_FORMAT(stc.created_at, '%d/%m/%Y') as grade_date
+        FROM student_teacher_course stc
+        JOIN course c ON stc.course_id = c.id
+        JOIN teachers t ON stc.teacher_id = t.id
+        LEFT JOIN class_course_coefficients ccc ON c.id = ccc.course_id AND ccc.class_id = stc.class_id
+        WHERE stc.student_id = ?
+        AND stc.class_id = ?
+        AND stc.grade IS NOT NULL";
+} else {
+    // Utiliser les coefficients généraux des cours si la table n'existe pas
+    $grades_query = "
+        SELECT DISTINCT
+            c.name as course_name,
+            c.coefficient as course_coefficient,
+            stc.grade_type,
+            stc.grade_number,
+            stc.grade,
+            stc.semester,
+            t.name as teacher_name,
+            DATE_FORMAT(stc.created_at, '%d/%m/%Y') as grade_date
+        FROM student_teacher_course stc
+        JOIN course c ON stc.course_id = c.id
+        JOIN teachers t ON stc.teacher_id = t.id
+        WHERE stc.student_id = ?
+        AND stc.class_id = ?
+        AND stc.grade IS NOT NULL";
+}
+
+// Ajouter la condition de filtrage par semestre si nécessaire
+if ($selected_semester > 0) {
+    $grades_query .= " AND stc.semester = ?";
+}
+
+$grades_query .= " ORDER BY c.name, stc.semester, stc.grade_type, stc.grade_number, stc.created_at DESC";
+
+// Préparer les paramètres de la requête
+$params = [$_SESSION['student_id'], $student_info['classid']];
+$types = 'ss';
+
+if ($selected_semester > 0) {
+    $params[] = $selected_semester;
+    $types .= 'i';
+}
+
+$grades = db_fetch_all($grades_query, $params, $types);
 
 // Calcul des moyennes par matière
 $subjects = [];
@@ -158,11 +203,37 @@ function getAppreciation($note) {
     <!-- Bulletin de notes -->
     <div class="max-w-7xl mx-auto px-4 py-8">
         <div class="bg-white rounded-lg shadow-lg p-6">
-            <div class="flex justify-between items-center mb-6">
-                <h2 class="text-2xl font-bold text-gray-900">Bulletin de notes</h2>
-                <button onclick="window.print()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium transition duration-150 ease-in-out">
-                    <i class="fas fa-print mr-2"></i>Imprimer
-                </button>
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-900 mb-4 md:mb-0">Bulletin de notes</h2>
+                
+                <div class="flex flex-col md:flex-row gap-4 items-center">
+                    <!-- Filtres par semestre -->
+                    <div class="flex items-center">
+                        <span class="mr-2 text-gray-700">Semestre :</span>
+                        <div class="flex space-x-2">
+                            <?php
+                            // Récupérer le semestre sélectionné depuis l'URL ou utiliser 0 (tous) par défaut
+                            $selected_semester = isset($_GET['semester']) ? intval($_GET['semester']) : 0;
+                            ?>
+                            <a href="course.php" class="<?php echo $selected_semester === 0 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'; ?> px-3 py-1 rounded-md text-sm font-medium hover:bg-blue-500 hover:text-white transition-colors">
+                                Tous
+                            </a>
+                            <a href="course.php?semester=1" class="<?php echo $selected_semester === 1 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'; ?> px-3 py-1 rounded-md text-sm font-medium hover:bg-blue-500 hover:text-white transition-colors">
+                                Semestre 1
+                            </a>
+                            <a href="course.php?semester=2" class="<?php echo $selected_semester === 2 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'; ?> px-3 py-1 rounded-md text-sm font-medium hover:bg-blue-500 hover:text-white transition-colors">
+                                Semestre 2
+                            </a>
+                            <a href="course.php?semester=3" class="<?php echo $selected_semester === 3 ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'; ?> px-3 py-1 rounded-md text-sm font-medium hover:bg-blue-500 hover:text-white transition-colors">
+                                Semestre 3
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm">
+                        <i class="fas fa-print mr-2"></i>Imprimer
+                    </button>
+                </div>
 						</div>
 						 
             <!-- En-tête du bulletin -->

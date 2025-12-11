@@ -31,28 +31,14 @@ if (!$children) {
 
 // Fonction pour obtenir les mois de l'année scolaire (sans les vacances)
 function getSchoolMonths() {
-    // Si nous sommes en juillet ou août, retourner les mois de la nouvelle année scolaire
-    $currentMonth = date('n');
-    if ($currentMonth >= 7) {
-        return [
-            '9' => 'Septembre',
-            '10' => 'Octobre',
-            '11' => 'Novembre',
-            '12' => 'Décembre',
-            '1' => 'Janvier',
-            '2' => 'Février',
-            '3' => 'Mars',
-            '4' => 'Avril',
-            '5' => 'Mai',
-            '6' => 'Juin'
-        ];
-    }
-    
-    // Sinon, retourner les mois de l'année scolaire en cours
+    // Retourner les mois de l'année scolaire, d'octobre à juin (9 mois)
+    // Organisés dans l'ordre chronologique de l'année scolaire
     return [
+        // Premiers mois (année de début de l'année scolaire)
         '10' => 'Octobre',
         '11' => 'Novembre',
         '12' => 'Décembre',
+        // Mois de l'année suivante
         '1' => 'Janvier',
         '2' => 'Février',
         '3' => 'Mars',
@@ -71,9 +57,10 @@ function getCurrentSchoolYear() {
     error_log("=== Calcul de l'année scolaire ===");
     error_log("Mois actuel: " . $currentMonth . ", Année actuelle: " . $currentYear);
     
-    // Pour l'année scolaire 2024-2025, nous retournons toujours 2024
-    // car c'est l'année de référence pour cette année scolaire
-    $schoolYear = 2024;
+    // Calcul dynamique de l'année scolaire
+    // Si nous sommes entre juillet et décembre, l'année scolaire commence cette année
+    // Si nous sommes entre janvier et juin, l'année scolaire a commencé l'année précédente
+    $schoolYear = ($currentMonth >= 7) ? $currentYear : $currentYear - 1;
     
     error_log("Année scolaire calculée: " . $schoolYear);
     return $schoolYear;
@@ -121,9 +108,14 @@ function getStudentPayments($studentId) {
         ];
     }
     
-    error_log("Étudiant trouvé: " . $student['name'] . " (ID: " . $student['id'] . ")");
+    error_log("Étudiant trouvé: " . $student['name'] . " (ID: " . $_SESSION['parent_id'] . ")");
     
-    // Récupérer tous les paiements pour l'année scolaire 2024-2025 (année 2025)
+    // Récupérer les paiements pour l'année scolaire en cours
+    // Cela inclut les paiements d'octobre à décembre de l'année de début
+    // et ceux de janvier à juin de l'année suivante
+    $currentSchoolYear = $schoolYear; // Année de début de l'année scolaire
+    $nextYear = $currentSchoolYear + 1; // Année suivante
+    
     $query = "SELECT p.*, 
                      CASE 
                          WHEN p.created_by LIKE 'ad-%' THEN 'Administration'
@@ -133,13 +125,22 @@ function getStudentPayments($studentId) {
                      a.name as admin_name
               FROM payment p
               LEFT JOIN admin a ON p.created_by = a.id
-              WHERE p.studentid = ? AND p.year = 2025
-              ORDER BY p.month ASC";
+              WHERE p.studentid = ? AND 
+                    ((p.year = ? AND p.month >= 10 AND p.month <= 12) OR 
+                     (p.year = ? AND p.month >= 1 AND p.month <= 6))
+              ORDER BY 
+                    CASE 
+                        WHEN p.year = ? AND p.month >= 10 THEN 0 -- Premiers mois (année de début)
+                        WHEN p.year = ? AND p.month <= 6 THEN 1  -- Mois de l'année suivante
+                        ELSE 2 -- Autres mois (ne devrait pas arriver avec notre filtre)
+                    END,
+                    p.month ASC";
               
     error_log("Requête SQL: " . $query);
-    error_log("Paramètres: studentId = " . $studentId);
+    error_log("Paramètres: studentId = " . $studentId . ", currentSchoolYear = " . $currentSchoolYear . ", nextYear = " . $nextYear);
     
-    $payments = db_fetch_all($query, [$studentId], 's');
+    // Ajout des paramètres supplémentaires pour le tri CASE
+    $payments = db_fetch_all($query, [$studentId, $currentSchoolYear, $nextYear, $currentSchoolYear, $nextYear], 'siiii');
     
     // Log détaillé des paiements trouvés
     if ($payments) {
@@ -196,19 +197,12 @@ function getUnpaidMonths($paidMonths) {
     error_log("Année actuelle: " . $currentYear);
     error_log("Année scolaire: " . $schoolYear);
     
-    // Pour l'année scolaire 2024-2025, nous affichons tous les mois jusqu'à juin
-    $lastMonthToShow = 6;
-    error_log("Dernier mois à afficher: " . $lastMonthToShow);
+    // Afficher tous les mois de l'année scolaire, qu'ils soient payés ou non
+    error_log("Affichage de tous les mois de l'année scolaire");
     
     foreach ($schoolMonths as $monthNum => $monthName) {
         // Log pour chaque mois
         error_log("Vérification du mois: " . $monthName . " (" . $monthNum . ")");
-        
-        // Ne pas afficher les mois après juin
-        if ($monthNum > $lastMonthToShow) {
-            error_log("Mois " . $monthName . " ignoré car après juin");
-            continue;
-        }
         
         if (!isset($paidMonths[$monthNum])) {
             error_log("Mois " . $monthName . " ajouté aux mois impayés");
@@ -218,11 +212,22 @@ function getUnpaidMonths($paidMonths) {
         }
     }
     
-    // Trier les mois impayés par ordre chronologique
-    ksort($unpaidMonths);
+    // Trier les mois impayés par ordre chronologique de l'année scolaire (octobre à juin)
+    // Créer un tableau temporaire pour le tri
+    $sortedUnpaidMonths = [];
     
-    error_log("Mois impayés trouvés: " . implode(", ", $unpaidMonths));
-    return $unpaidMonths;
+    // Ordre chronologique des mois dans l'année scolaire
+    $monthOrder = ['10', '11', '12', '1', '2', '3', '4', '5', '6'];
+    
+    // Réorganiser les mois impayés selon l'ordre chronologique de l'année scolaire
+    foreach ($monthOrder as $monthNum) {
+        if (isset($unpaidMonths[$monthNum])) {
+            $sortedUnpaidMonths[$monthNum] = $unpaidMonths[$monthNum];
+        }
+    }
+    
+    error_log("Mois impayés triés: " . implode(", ", $sortedUnpaidMonths));
+    return $sortedUnpaidMonths;
 }
 
 // Fonction pour sécuriser l'affichage des chaînes

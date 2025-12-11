@@ -37,13 +37,13 @@ try {
     while($row = $result->fetch_assoc()) {
         $picname = $row['id'];
         echo '<tr class="hover:bg-gray-50">
-            <form id="form_'.$row['id'].'" action="updateStudentHandler.php" method="post" class="w-full" enctype="multipart/form-data">
+            <form id="form_'.$row['id'].'" action="updateStudentProcess.php" method="post" class="w-full" enctype="multipart/form-data">
                 <td class="px-6 py-4 whitespace-nowrap">
                     <input type="text" name="id" value="'.htmlspecialchars($row['id']).'" readonly 
                            class="bg-gray-100 rounded px-2 py-1 w-full">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                    <input type="text" name="name" value="'.htmlspecialchars($row['name']).'" required 
+                    <input type="text" name="name" value="'.htmlspecialchars($row['name']).'"  
                            class="border rounded px-2 py-1 w-full">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -51,11 +51,11 @@ try {
                            class="border rounded px-2 py-1 w-full">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                    <input type="tel" name="phone" value="'.htmlspecialchars($row['phone']).'" required 
+                    <input type="tel" name="phone" value="'.htmlspecialchars($row['phone']).'"  
                            class="border rounded px-2 py-1 w-full">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                    <input type="email" name="email" value="'.htmlspecialchars($row['email']).'" required 
+                    <input type="email" name="email" value="'.htmlspecialchars($row['email']).'"  
                            class="border rounded px-2 py-1 w-full">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -65,23 +65,23 @@ try {
                     </select>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                    <input type="date" name="dob" value="'.htmlspecialchars($row['dob']).'" required 
+                    <input type="date" name="dob" value="'.htmlspecialchars($row['dob']).'"  
                            class="border rounded px-2 py-1 w-full">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                    <input type="date" name="addmissiondate" value="'.htmlspecialchars($row['addmissiondate']).'" required 
+                    <input type="date" name="addmissiondate" value="'.htmlspecialchars($row['addmissiondate']).'"  
                            class="border rounded px-2 py-1 w-full">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                    <input type="text" name="address" value="'.htmlspecialchars($row['address']).'" required 
+                    <input type="text" name="address" value="'.htmlspecialchars($row['address']).'"  
                            class="border rounded px-2 py-1 w-full">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                    <input type="text" name="parentid" value="'.htmlspecialchars($row['parentid']).'" required 
+                    <input type="text" name="parentid" value="'.htmlspecialchars($row['parentid']).'"  
                            class="border rounded px-2 py-1 w-full">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                    <input type="text" name="classid" value="'.htmlspecialchars($row['classid']).'" required 
+                    <input type="text" name="classid" value="'.htmlspecialchars($row['classid']).'"  
                            class="border rounded px-2 py-1 w-full">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -89,11 +89,10 @@ try {
                     <input type="file" name="photo" accept="image/*" class="mt-2">
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                    <input type="hidden" name="created_by" value="'.htmlspecialchars($admin_id).'">
-                    <button type="button" onclick="submitForm(\'form_'.$row['id'].'\')" 
-                            class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
-                        Mettre à jour
-                    </button>
+                    <a href="directUpdateForm.php?id='.htmlspecialchars($row['id']).'" 
+                       class="btn btn-primary">
+                        <i class="fas fa-edit me-2"></i>Modifier
+                    </a>
                 </td>
             </form>
         </tr>';

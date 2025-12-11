@@ -9,7 +9,8 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 $check = $_SESSION['login_id'];
-$admin_name = $loged_user_name;
+// Initialiser la variable admin_name pour éviter l'avertissement
+$admin_name = $_SESSION['name'] ?? 'Admin';
 $class_id = $_GET['id'] ?? '';
 
 // Message de statut

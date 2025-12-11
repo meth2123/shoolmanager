@@ -132,7 +132,7 @@ $conn->close();
                                         <?php echo htmlspecialchars($row['student_name']) . ' (' . htmlspecialchars($row['studentid']) . ')'; ?>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                        <?php echo number_format($row['amount'], 2) . ' €'; ?>
+                                        <?php echo number_format($row['amount'], 2) . ' FCFA'; ?>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                                         <?php echo htmlspecialchars($row['month']); ?>

@@ -95,6 +95,21 @@ if(isset($_POST['submit'])) {
 
 $content = '
 <div class="container py-4">
+    <!-- Bouton d\'importation Excel -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="alert alert-info d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="fas fa-file-excel me-2"></i>
+                    <strong>Importation en masse</strong> - Téléversez un fichier Excel pour ajouter plusieurs enseignants à la fois
+                </div>
+                <a href="importTeachers.php" class="btn btn-success">
+                    <i class="fas fa-upload me-2"></i>Importer depuis Excel
+                </a>
+            </div>
+        </div>
+    </div>
+
     <div class="row justify-content-center">
         <div class="col-md-10 col-lg-8">
             ' . $status_message . '
@@ -188,7 +203,7 @@ $content = '
                                     <input type="number" id="salary" name="salary" required step="0.01" min="0"
                                            value="' . htmlspecialchars($_POST['salary'] ?? '') . '"
                                            placeholder="Entrer le salaire" class="form-control">
-                                    <span class="input-group-text">€</span>
+                                    <span class="input-group-text">FCFA</span>
                                 </div>
                                 <div id="salaryError" class="invalid-feedback d-none"></div>
                             </div>

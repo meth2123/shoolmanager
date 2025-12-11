@@ -240,6 +240,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_grade'])) {
 </head>
 <body class="bg-light">
     <div class="container py-4">
+        <!-- Bouton d'importation Excel -->
+        <div class="alert alert-info d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <i class="fas fa-file-excel me-2"></i>
+                <strong>Importation en masse</strong> - Téléversez un fichier Excel pour saisir plusieurs notes à la fois
+            </div>
+            <a href="importGrades.php" class="btn btn-success">
+                <i class="fas fa-upload me-2"></i>Importer depuis Excel
+            </a>
+        </div>
+
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h1 class="h2">Gestion des Notes - Administration</h1>
             <a href="index.php" class="btn btn-secondary">
@@ -442,7 +453,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_grade'])) {
                                                     </td>
                                                     <td><?php echo isset($grade['grade_type']) ? ucfirst($grade['grade_type']) : ''; ?></td>
                                                     <td><?php echo isset($grade['grade_number']) ? $grade['grade_number'] : ''; ?></td>
-                                                    <td><?php echo isset($grade['grade']) ? number_format((float)$grade['grade'], 2) . '/20' : '0.00/20'; ?></td>
+                                                    <td><?php echo isset($grade['grade']) && $grade['grade'] !== null ? number_format((float)$grade['grade'], 2) . '/20' : '<span class="text-muted">Non noté</span>'; ?></td>
                                                     <td><?php echo isset($grade['updated_at']) && $grade['updated_at'] ? date('d/m/Y H:i', strtotime($grade['updated_at'])) : date('d/m/Y H:i'); ?></td>
                                                     <td>
                                                         <button type="button" 

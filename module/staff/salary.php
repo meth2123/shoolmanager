@@ -85,9 +85,9 @@ $payable_salary = round($daily_rate * $count, 2);
                         <div class="text-center">
                             <h3 class="text-lg font-medium text-blue-800 mb-2">Salaire mensuel de base</h3>
                             <p class="text-3xl font-bold text-blue-600">
-                                <?php echo number_format($monthly_salary, 2, ',', ' '); ?> €
+                                <?php echo number_format($monthly_salary, 2, ',', ' '); ?> FCFA
                             </p>
-                            <p class="text-sm text-blue-500 mt-2">Basé sur un salaire annuel de <?php echo number_format($stinfo['salary'], 2, ',', ' '); ?> €</p>
+                            <p class="text-sm text-blue-500 mt-2">Basé sur un salaire annuel de <?php echo number_format($stinfo['salary'], 2, ',', ' '); ?> FCFA</p>
                         </div>
                     </div>
 
@@ -96,7 +96,7 @@ $payable_salary = round($daily_rate * $count, 2);
                         <div class="text-center">
                             <h3 class="text-lg font-medium text-green-800 mb-2">Salaire du mois en cours</h3>
                             <p class="text-3xl font-bold text-green-600">
-                                <?php echo number_format($payable_salary, 2, ',', ' '); ?> €
+                                <?php echo number_format($payable_salary, 2, ',', ' '); ?> FCFA
                             </p>
                             <p class="text-sm text-green-500 mt-2">Basé sur <?php echo $count; ?> jours de présence ce mois-ci</p>
                         </div>
@@ -109,7 +109,7 @@ $payable_salary = round($daily_rate * $count, 2);
                     <div class="space-y-3">
                         <div class="flex justify-between items-center">
                             <span class="text-gray-600">Taux journalier</span>
-                            <span class="font-medium"><?php echo number_format($daily_rate, 2, ',', ' '); ?> €</span>
+                            <span class="font-medium"><?php echo number_format($daily_rate, 2, ',', ' '); ?> FCFA</span>
                         </div>
                         <div class="flex justify-between items-center">
                             <span class="text-gray-600">Jours de présence (mois en cours)</span>

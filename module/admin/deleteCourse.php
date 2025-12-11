@@ -23,15 +23,29 @@ if ($result->num_rows === 0) {
     exit;
 }
 
-// Delete the course
-$delete_sql = "DELETE FROM course WHERE id = ? AND created_by = ?";
-$delete_stmt = $link->prepare($delete_sql);
-$delete_stmt->bind_param("ss", $course_id, $admin_id);
+// Commencer une transaction pour assurer l'intégrité des données
+$link->begin_transaction();
 
-if ($delete_stmt->execute()) {
+try {
+    // 1. D'abord supprimer les références dans student_teacher_course
+    $delete_stc_sql = "DELETE FROM student_teacher_course WHERE course_id = ?";
+    $delete_stc_stmt = $link->prepare($delete_stc_sql);
+    $delete_stc_stmt->bind_param("s", $course_id);
+    $delete_stc_stmt->execute();
+    
+    // 2. Ensuite supprimer le cours lui-même
+    $delete_sql = "DELETE FROM course WHERE id = ? AND created_by = ?";
+    $delete_stmt = $link->prepare($delete_sql);
+    $delete_stmt->bind_param("ss", $course_id, $admin_id);
+    $delete_stmt->execute();
+    
+    // Si tout s'est bien passé, valider la transaction
+    $link->commit();
     header("Location: course.php?success=" . urlencode("Cours supprimé avec succès"));
-} else {
-    header("Location: course.php?error=" . urlencode("Erreur lors de la suppression du cours"));
+} catch (Exception $e) {
+    // En cas d'erreur, annuler la transaction
+    $link->rollback();
+    header("Location: course.php?error=" . urlencode("Erreur lors de la suppression du cours: " . $e->getMessage()));
 }
 exit;
 ?>

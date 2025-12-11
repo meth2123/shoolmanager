@@ -35,10 +35,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
+    // Hasher le mot de passe avant de le stocker
+    $hashed_password = password_hash($new_password, PASSWORD_DEFAULT);
     // Mettre à jour le mot de passe dans la table users
     $sql = "UPDATE users SET password = ? WHERE userid = ?";
     $stmt = $link->prepare($sql);
-    $stmt->bind_param("ss", $new_password, $user_id);
+    $stmt->bind_param("ss", $hashed_password, $user_id);
     
     if (!$stmt->execute()) {
         header("Location: ../?error=" . urlencode("Erreur lors de la mise à jour du mot de passe"));
@@ -68,11 +70,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'admin':
             $sql = "UPDATE admin SET password = ? WHERE id = ?";
             break;
+         case 'director':
+                // Pas de colonne password dans director, rien à faire
+                $sql = null;
+                break;
     }
 
-    $stmt = $link->prepare($sql);
-    $stmt->bind_param("ss", $new_password, $user_id);
-    $stmt->execute();
+    if ($sql) {
+        $stmt = $link->prepare($sql);
+        $stmt->bind_param("ss", $hashed_password, $user_id);
+        $stmt->execute();
+    }
 
     // Marquer le code comme utilisé
     $sql = "UPDATE password_resets SET used = 1 WHERE user_id = ? AND reset_code = ?";

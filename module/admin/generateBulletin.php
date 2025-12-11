@@ -86,22 +86,22 @@ foreach ($grades as $grade) {
     $course_averages[$course]['total_coefficient'] += $grade_coefficient;
 }
 
-// Calcul de la moyenne générale pondérée
-$total_weighted_average = 0;
-$total_course_coefficients = 0;
-
+// Calcul de la moyenne générale pondérée sur toutes les notes (comme le web)
+$general_total = 0;
+$general_total_coef = 0;
 foreach ($course_averages as $course => $data) {
+    foreach ($data['grades'] as $grade) {
+        $grade_value = $grade['grade'] ?? 0;
+        $grade_coef = $grade['grade_coefficient'] ?? 1;
+        $general_total += $grade_value * $grade_coef;
+        $general_total_coef += $grade_coef;
+    }
+    // Calcul de la moyenne de la matière
     if ($data['total_coefficient'] > 0) {
-        // Calcul de la moyenne de la matière
         $course_averages[$course]['average'] = $data['total'] / $data['total_coefficient'];
-        
-        // Ajout à la moyenne générale pondérée
-        $total_weighted_average += $course_averages[$course]['average'] * $data['course_coefficient'];
-        $total_course_coefficients += $data['course_coefficient'];
     }
 }
-
-$general_average = $total_course_coefficients > 0 ? $total_weighted_average / $total_course_coefficients : 0;
+$general_average = $general_total_coef > 0 ? $general_total / $general_total_coef : 0;
 
 // Création du PDF
 class MYPDF extends TCPDF {
@@ -171,8 +171,8 @@ $pdf->Cell(0, 10, 'Notes', 0, 1, 'L');
 
 // En-tête du tableau
 $pdf->SetFont('helvetica', 'B', 10);
-$header = array('Matière', 'Enseignant', 'Devoir 1', 'Devoir 2', 'Examen', 'Moyenne');
-$w = array(50, 40, 25, 25, 25, 25);
+$header = array('Matière', 'Enseignant', 'Devoir 1', 'Coef.', 'Devoir 2', 'Coef.', 'Examen', 'Coef.', 'Moyenne');
+$w = array(40, 30, 18, 12, 18, 12, 18, 12, 25);
 
 // Couleurs, ligne et police
 $pdf->SetFillColor(240, 240, 240);
@@ -192,28 +192,31 @@ $pdf->SetFont('helvetica', '', 9);
 $pdf->SetFillColor(255, 255, 255);
 
 foreach ($course_averages as $course => $data) {
-    $devoir1 = '';
-    $devoir2 = '';
-    $examen = '';
-    
+    // Initialiser les valeurs et les coefficients à afficher
+    $devoir1 = $devoir1_coef = $devoir2 = $devoir2_coef = $examen = $examen_coef = '-';
     foreach ($data['grades'] as $grade) {
         if ($grade['grade_type'] === 'devoir') {
             if ($grade['grade_number'] == 1) {
                 $devoir1 = isset($grade['grade']) ? number_format($grade['grade'], 2) . '/20' : '-';
+                $devoir1_coef = isset($grade['grade_coefficient']) ? number_format($grade['grade_coefficient'], 2) : '-';
             } else {
                 $devoir2 = isset($grade['grade']) ? number_format($grade['grade'], 2) . '/20' : '-';
+                $devoir2_coef = isset($grade['grade_coefficient']) ? number_format($grade['grade_coefficient'], 2) : '-';
             }
         } else {
             $examen = isset($grade['grade']) ? number_format($grade['grade'], 2) . '/20' : '-';
+            $examen_coef = isset($grade['grade_coefficient']) ? number_format($grade['grade_coefficient'], 2) : '-';
         }
     }
-
     $pdf->Cell($w[0], 6, $course . ' (coef ' . $data['course_coefficient'] . ')', 1, 0, 'L');
     $pdf->Cell($w[1], 6, $data['grades'][0]['teacher_name'], 1, 0, 'L');
     $pdf->Cell($w[2], 6, $devoir1, 1, 0, 'C');
-    $pdf->Cell($w[3], 6, $devoir2, 1, 0, 'C');
-    $pdf->Cell($w[4], 6, $examen, 1, 0, 'C');
-    $pdf->Cell($w[5], 6, isset($data['average']) ? number_format($data['average'], 2) . '/20' : '-', 1, 0, 'C');
+    $pdf->Cell($w[3], 6, $devoir1_coef, 1, 0, 'C');
+    $pdf->Cell($w[4], 6, $devoir2, 1, 0, 'C');
+    $pdf->Cell($w[5], 6, $devoir2_coef, 1, 0, 'C');
+    $pdf->Cell($w[6], 6, $examen, 1, 0, 'C');
+    $pdf->Cell($w[7], 6, $examen_coef, 1, 0, 'C');
+    $pdf->Cell($w[8], 6, isset($data['average']) ? number_format($data['average'], 2) . '/20' : '-', 1, 0, 'C');
     $pdf->Ln();
 }
 

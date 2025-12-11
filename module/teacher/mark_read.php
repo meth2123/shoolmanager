@@ -4,7 +4,7 @@ require_once __DIR__ . '/../../service/mysqlcon.php';
 require_once __DIR__ . '/../../service/NotificationService.php';
 
 // Vérifier si l'utilisateur est connecté et est un enseignant
-if (!isset($_SESSION['login_id']) || $_SESSION['user_type'] !== 'teacher') {
+if (!isset($_SESSION['teacher_id']) || $_SESSION['user_type'] !== 'teacher') {
     header("Location: ../../?error=unauthorized");
     exit();
 }
@@ -13,7 +13,7 @@ if (!isset($_SESSION['login_id']) || $_SESSION['user_type'] !== 'teacher') {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['notification_id'])) {
     try {
         // Initialiser le service de notification
-        $notificationService = new NotificationService($link, $_SESSION['login_id'], 'teacher');
+        $notificationService = new NotificationService($link, $_SESSION['teacher_id'], 'teacher');
         
         // Marquer la notification comme lue
         if ($notificationService->markAsRead($_POST['notification_id'])) {

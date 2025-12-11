@@ -35,13 +35,15 @@ $sql = "SELECT u.userid, u.usertype,
         s.email as staff_email,
         st.email as student_email,
         p.fatherphone as parent_contact,
-        a.email as admin_email
+        a.email as admin_email,
+        d.email as director_email
         FROM users u 
         LEFT JOIN teachers t ON u.userid = t.id 
         LEFT JOIN staff s ON u.userid = s.id
         LEFT JOIN students st ON u.userid = st.id
         LEFT JOIN parents p ON u.userid = p.id
         LEFT JOIN admin a ON u.userid = a.id
+        LEFT JOIN director d ON u.userid = d.userid
         WHERE u.userid = ?";
 $stmt = $link->prepare($sql);
 $stmt->bind_param("s", $user_id);
@@ -55,8 +57,11 @@ if ($result->num_rows !== 1) {
 
 $user = $result->fetch_assoc();
 // Récupérer l'email en fonction du type d'utilisateur
+// LOG: Avant affectation du contact utilisateur
+error_log("[FORGOT_PASSWORD][DEBUG] Affectation du contact pour usertype: " . var_export($user['usertype'], true));
+error_log("[FORGOT_PASSWORD][DEBUG] Email directeur brut: " . var_export($user['director_email'], true));
 $stored_contact = null;
-switch($user['usertype']) {
+switch ($user['usertype']) {
     case 'teacher':
         $stored_contact = $user['teacher_email'];
         break;
@@ -72,8 +77,19 @@ switch($user['usertype']) {
     case 'admin':
         $stored_contact = $user['admin_email'];
         break;
+    case 'director':
+        $stored_contact = $user['director_email'];
+        error_log("[FORGOT_PASSWORD][DEBUG] Contact directeur affecté: " . var_export($stored_contact, true));
+        break;
 }
 
+// LOG: Affichage des informations utiles avant la vérification du contact
+error_log("[FORGOT_PASSWORD] User data: " . print_r($user, true));
+error_log("[FORGOT_PASSWORD] Stored contact: " . var_export($stored_contact, true));
+error_log("[FORGOT_PASSWORD] Input email/phone: " . var_export($email, true));
+error_log("[FORGOT_PASSWORD] User type: " . var_export($user['usertype'], true));
+// LOG: Après affectation du contact utilisateur
+error_log("[FORGOT_PASSWORD][DEBUG] Contact utilisateur après affectation: " . var_export($stored_contact, true));
 // Vérification du contact
 if (empty($stored_contact)) {
     header("Location: ../?error=" . urlencode("Aucun contact trouvé pour cet utilisateur"));
@@ -82,6 +98,7 @@ if (empty($stored_contact)) {
 
 // Pour les parents, on compare avec le numéro de téléphone
 if ($user['usertype'] === 'parent') {
+    error_log("[FORGOT_PASSWORD] Parent: stored_contact vs input: " . var_export($stored_contact, true) . " vs " . var_export($email, true));
     if ($stored_contact !== $email) {
         header("Location: ../?error=" . urlencode("Le numéro de téléphone ne correspond pas à cet identifiant"));
         exit();

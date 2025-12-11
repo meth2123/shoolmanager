@@ -52,15 +52,15 @@ function sanitizeInput($data) {
 
 // Session utility functions
 function isLoggedIn() {
-    return isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true;
+    return isset($_SESSION['admin']) || isset($_SESSION['admin_id']);
 }
 
 function getUserId() {
-    return $_SESSION['login_id'] ?? null;
+    return $_SESSION['user_id'] ?? null;
 }
 
 function getAdminId() {
-    return $_SESSION['admin_id'] ?? 0;
+    return $_SESSION['user_id'] ?? 0;
 }
 
 // Constants for attendance status

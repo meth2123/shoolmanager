@@ -6,11 +6,8 @@ include_once('../../service/db_utils.php');
 $admin_id = $_SESSION['login_id'];
 
 // Vérification de la session admin
-if (!isset($check)) {
-    echo '<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
-            <strong class="font-bold">Erreur!</strong>
-            <span class="block sm:inline">Accès non autorisé.</span>
-          </div>';
+if (!isset($_SESSION['login_id'])) {
+    header("Location: ../../index.php");
     exit();
 }
 
@@ -40,19 +37,123 @@ if ($selected_class) {
     );
     
     if ($class_check) {
-        $class_courses = db_fetch_all(
-            "SELECT DISTINCT c.*, 
-                COALESCE(c.coefficient, 1) as current_coefficient,
-                COUNT(DISTINCT stc.student_id) as student_count
-             FROM course c 
-             LEFT JOIN student_teacher_course stc ON c.id = stc.course_id 
-                AND stc.class_id = ?
-             WHERE c.classid = ?
-             GROUP BY c.id
-             ORDER BY c.name",
-            [$selected_class, $selected_class],
-            'ss'
+        // Afficher les informations de débogage
+        error_log("Recherche de cours pour la classe: $selected_class");
+        
+        // Vérifier si la table des coefficients spécifiques aux classes existe
+        $check_table = db_fetch_row(
+            "SHOW TABLES LIKE 'class_course_coefficients'"
         );
+        
+        // Approche 1: Récupérer les cours directement associés à cette classe
+        // et compter les élèves associés via la table students
+        if ($check_table) {
+            // Utiliser la nouvelle table pour les coefficients spécifiques aux classes
+            $direct_courses = db_fetch_all(
+                "SELECT DISTINCT c.*, 
+                    COALESCE(ccc.coefficient, c.coefficient, 1) as current_coefficient,
+                    (SELECT COUNT(*) FROM students s WHERE s.classid = c.classid) as student_count
+                 FROM course c 
+                 LEFT JOIN class_course_coefficients ccc ON c.id = ccc.course_id AND ccc.class_id = ?
+                 WHERE c.classid = ?
+                 ORDER BY c.name",
+                [$selected_class, $selected_class],
+                'ss'
+            );
+        } else {
+            // Fallback sur l'ancienne méthode si la table n'existe pas encore
+            $direct_courses = db_fetch_all(
+                "SELECT DISTINCT c.*, 
+                    COALESCE(c.coefficient, 1) as current_coefficient,
+                    (SELECT COUNT(*) FROM students s WHERE s.classid = c.classid) as student_count
+                 FROM course c 
+                 WHERE c.classid = ?
+                 ORDER BY c.name",
+                [$selected_class],
+                's'
+            );
+        }
+        
+        // Approche 2: Récupérer les cours via student_teacher_course
+        if ($check_table) {
+            // Utiliser la nouvelle table pour les coefficients spécifiques aux classes
+            $stc_courses = db_fetch_all(
+                "SELECT DISTINCT c.*, 
+                    COALESCE(ccc.coefficient, c.coefficient, 1) as current_coefficient,
+                    COUNT(DISTINCT stc.student_id) as student_count
+                 FROM course c 
+                 INNER JOIN student_teacher_course stc ON c.id = stc.course_id 
+                 LEFT JOIN class_course_coefficients ccc ON c.id = ccc.course_id AND ccc.class_id = ?
+                 WHERE stc.class_id = ?
+                 GROUP BY c.id
+                 ORDER BY c.name",
+                [$selected_class, $selected_class],
+                'ss'
+            );
+        } else {
+            // Fallback sur l'ancienne méthode si la table n'existe pas encore
+            $stc_courses = db_fetch_all(
+                "SELECT DISTINCT c.*, 
+                    COALESCE(c.coefficient, 1) as current_coefficient,
+                    COUNT(DISTINCT stc.student_id) as student_count
+                 FROM course c 
+                 INNER JOIN student_teacher_course stc ON c.id = stc.course_id 
+                 WHERE stc.class_id = ?
+                 GROUP BY c.id
+                 ORDER BY c.name",
+                [$selected_class],
+                's'
+            );
+        }
+        
+        // Fusionner les deux ensembles de résultats en évitant les doublons
+        $class_courses = [];
+        $course_ids = [];
+        
+        // Ajouter d'abord les cours directs
+        foreach ($direct_courses as $course) {
+            $class_courses[] = $course;
+            $course_ids[] = $course['id'];
+        }
+        
+        // Ajouter ensuite les cours via student_teacher_course s'ils ne sont pas déjà inclus
+        foreach ($stc_courses as $course) {
+            if (!in_array($course['id'], $course_ids)) {
+                $class_courses[] = $course;
+                $course_ids[] = $course['id'];
+            } else {
+                // Si le cours existe déjà, mettre à jour le nombre d'élèves si nécessaire
+                foreach ($class_courses as $key => $existing_course) {
+                    if ($existing_course['id'] == $course['id'] && $course['student_count'] > $existing_course['student_count']) {
+                        $class_courses[$key]['student_count'] = $course['student_count'];
+                    }
+                }
+            }
+        }
+        
+        // Compter le nombre total d'élèves dans la classe sélectionnée
+        $total_students = db_fetch_row(
+            "SELECT COUNT(*) as total FROM students WHERE classid = ?",
+            [$selected_class],
+            's'
+        );
+        
+        $total_student_count = $total_students ? $total_students['total'] : 0;
+        error_log("Nombre total d'élèves dans la classe $selected_class: $total_student_count");
+        
+        // Mettre à jour le nombre d'élèves pour les cours qui ont un comptage incorrect
+        foreach ($class_courses as $key => $course) {
+            // Si le nombre d'élèves est 0 ou supérieur au total, utiliser le total de la classe
+            if ($course['student_count'] == 0 || $course['student_count'] > $total_student_count) {
+                $class_courses[$key]['student_count'] = $total_student_count;
+            }
+        }
+        
+        // Afficher le nombre de cours trouvés pour le débogage
+        error_log("Nombre de cours trouvés pour la classe $selected_class: " . count($class_courses));
+        foreach ($class_courses as $course) {
+            error_log("Cours trouvé: ID={$course['id']}, Nom={$course['name']}");
+        }
     } else {
         $error_message = "Vous n'avez pas accès à cette classe.";
         $selected_class = '';
@@ -62,26 +163,47 @@ if ($selected_class) {
 // Traitement de la soumission des coefficients
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_coefficients'])) {
     try {
+        // Vérifier si la table des coefficients spécifiques aux classes existe
+        $check_table = db_fetch_row(
+            "SHOW TABLES LIKE 'class_course_coefficients'"
+        );
+        
+        // Créer la table si elle n'existe pas
+        if (!$check_table) {
+            db_query(
+                "CREATE TABLE class_course_coefficients (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    class_id VARCHAR(50) NOT NULL,
+                    course_id INT NOT NULL,
+                    coefficient DECIMAL(3,1) NOT NULL DEFAULT 1.0,
+                    created_by VARCHAR(50) NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    UNIQUE KEY unique_class_course (class_id, course_id)
+                )"
+            );
+        }
+        
         foreach ($_POST['coefficients'] as $course_id => $coefficient) {
             if (is_numeric($coefficient) && $coefficient > 0) {
-                // Mise à jour du coefficient dans la table course
+                // Insérer ou mettre à jour le coefficient spécifique à la classe
                 db_query(
-                    "UPDATE course 
-                     SET coefficient = ?, 
-                         updated_at = NOW() 
-                     WHERE id = ?",
-                    [$coefficient, $course_id],
-                    'ds'
+                    "INSERT INTO class_course_coefficients (class_id, course_id, coefficient, created_by)
+                     VALUES (?, ?, ?, ?)
+                     ON DUPLICATE KEY UPDATE coefficient = ?, updated_at = NOW()",
+                    [$selected_class, $course_id, $coefficient, $admin_id, $coefficient],
+                    'sidsd'
                 );
-
-                // Mise à jour des coefficients dans student_teacher_course pour les examens
+                
+                // Mise à jour des coefficients dans student_teacher_course pour les examens de cette classe
                 db_query(
                     "UPDATE student_teacher_course 
                      SET coefficient = ? 
                      WHERE course_id = ? 
+                     AND class_id = ? 
                      AND grade_type = 'examen'",
-                    [$coefficient, $course_id],
-                    'ds'
+                    [$coefficient, $course_id, $selected_class],
+                    'dss'
                 );
             }
         }
@@ -119,6 +241,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_coefficients']
                 <?php echo htmlspecialchars($error_message); ?>
             </div>
         <?php endif; ?>
+
+        <!-- Bouton d'importation Excel -->
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6 flex items-center justify-between">
+            <div class="flex items-center">
+                <svg class="w-6 h-6 text-green-600 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                <div>
+                    <h3 class="font-semibold text-gray-800">Importation en masse</h3>
+                    <p class="text-sm text-gray-600">Téléversez un fichier Excel pour définir plusieurs coefficients à la fois</p>
+                </div>
+            </div>
+            <a href="importCoefficients.php" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                </svg>
+                Importer depuis Excel
+            </a>
+        </div>
 
         <!-- Formulaire de sélection de la classe -->
         <div class="bg-white rounded-lg shadow-md p-6 mb-6">
@@ -177,7 +318,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_coefficients']
                                                    name="coefficients[<?php echo htmlspecialchars($course['id']); ?>]"
                                                    value="<?php echo htmlspecialchars($course['current_coefficient']); ?>"
                                                    min="0.5" 
-                                                   max="5" 
                                                    step="0.5"
                                                    class="shadow-sm focus:ring-blue-500 focus:border-blue-500 block w-24 sm:text-sm border-gray-300 rounded-md">
                                         </td>
